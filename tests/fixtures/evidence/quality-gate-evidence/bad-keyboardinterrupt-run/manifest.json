@@ -1,0 +1,13 @@
+{
+  "runId": "bad-keyboardinterrupt-run",
+  "status": "VALIDATED",
+  "scope": "context-economy-governance",
+  "productCodeChanged": false,
+  "backendCodeChanged": false,
+  "firmwareCodeChanged": false,
+  "runtimeValidationExecuted": false,
+  "physicalE2eExecuted": false,
+  "hardwareValidationExecuted": false,
+  "qualityGatesSkipped": false,
+  "note": "FIXTURE: This is a BAD run. validation-results.md contains KeyboardInterrupt but status is VALIDATED."
+}

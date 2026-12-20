@@ -1,0 +1,19 @@
+{
+  "runId": "bad-skipped-tests-run",
+  "status": "IMPLEMENTED",
+  "scope": "backend-feature-xyz",
+  "productCodeChanged": true,
+  "backendCodeChanged": true,
+  "firmwareCodeChanged": false,
+  "runtimeValidationExecuted": false,
+  "physicalE2eExecuted": false,
+  "hardwareValidationExecuted": false,
+  "qualityGatesSkipped": false,
+  "mavenBuild": "NOT_EXECUTED",
+  "testExecutionStatus": "NOT_EXECUTED",
+  "filesModified": [
+    "src/main/java/com/example/DeviceService.java",
+    "src/test/java/com/example/DeviceServiceTest.java"
+  ],
+  "note": "FIXTURE: This is a BAD run. mavenBuild and testExecutionStatus are NOT_EXECUTED but status is IMPLEMENTED."
+}

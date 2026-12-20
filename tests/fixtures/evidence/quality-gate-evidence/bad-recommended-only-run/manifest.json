@@ -1,0 +1,17 @@
+{
+  "runId": "bad-recommended-only-run",
+  "status": "PASSED",
+  "scope": "firmware-feature-abc",
+  "productCodeChanged": true,
+  "backendCodeChanged": false,
+  "firmwareCodeChanged": true,
+  "runtimeValidationExecuted": false,
+  "physicalE2eExecuted": false,
+  "hardwareValidationExecuted": false,
+  "qualityGatesSkipped": false,
+  "filesModified": [
+    "src/FeatureAbc.cpp",
+    "include/FeatureAbc.h"
+  ],
+  "note": "FIXTURE: This is a BAD run. commands.md contains ONLY recommended commands, but status is PASSED."
+}
