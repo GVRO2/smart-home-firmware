@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "mode": "advisory",
+  "status": "QUALITY_GATE_EVIDENCE_ADVISORY_FINDINGS",
+  "runsChecked": 3,
+  "blockerCount": 4,
+  "warningCount": 0,
+  "infoCount": 0,
+  "runs": [
+    {
+      "runPath": "C:\\Users\\KABUM\\IdeaProjects\\home-ai-room-observer-esp32\\docs\\evidence\\runs\\20260607-quality-gate-evidence-enforcement",
+      "declaredStatus": "QUALITY_GATE_EVIDENCE_ENFORCEMENT_ADVISORY_IMPLEMENTED_WITH_EXPECTED_FINDINGS",
+      "scope": "governance-quality-gate-evidence-validation-only",
+      "findings": [
+        {
+          "severity": "BLOCKER",
+          "code": "INTERRUPTED_GATE_USER_INTERRUPTION",
+          "message": "Evidence contains an interruption indicator (KeyboardInterrupt/timeout/cancelled/aborted) but status is 'QUALITY_GATE_EVIDENCE_ENFORCEMENT_ADVISORY_IMPLEMENTED_WITH_EXPECTED_FINDINGS' (clean claim). Classified as: USER_INTERRUPTION.",
+          "sourceFile": "validation-results.md or commands.md",
+          "recommendation": "Re-run the interrupted gate to completion, OR downgrade status to PENDING_VALIDATION/IMPLEMENTED_WITH_WARNINGS."
+        },
+        {
+          "severity": "BLOCKER",
+          "code": "HARDWARE_CLAIM_WITHOUT_PHYSICAL_E2E",
+          "message": "Evidence claims hardware/physical validation but physicalE2eExecuted=false in manifest.",
+          "sourceFile": "manifest.json",
+          "recommendation": "Set physicalE2eExecuted=true with physical evidence, OR remove the hardware validation claim."
+        }
+      ]
+    },
+    {
+      "runPath": "C:\\Users\\KABUM\\IdeaProjects\\home-ai-room-observer-esp32\\docs\\evidence\\runs\\20260531-2117-firmware-approval-review-physical",
+      "declaredStatus": "UNKNOWN",
+      "scope": "UNKNOWN",
+      "findings": [
+        {
+          "severity": "BLOCKER",
+          "code": "MISSING_MANIFEST",
+          "message": "manifest.json not found in evidence run directory.",
+          "sourceFile": "manifest.json",
+          "recommendation": "Create manifest.json with the required schema fields."
+        }
+      ]
+    },
+    {
+      "runPath": "C:\\Users\\KABUM\\IdeaProjects\\home-ai-room-observer-esp32\\docs\\evidence\\runs\\20260531-2137-firmware-approval-review-physical",
+      "declaredStatus": "UNKNOWN",
+      "scope": "UNKNOWN",
+      "findings": [
+        {
+          "severity": "BLOCKER",
+          "code": "MISSING_MANIFEST",
+          "message": "manifest.json not found in evidence run directory.",
+          "sourceFile": "manifest.json",
+          "recommendation": "Create manifest.json with the required schema fields."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+# Gate Registry
+# Registers quality gates for the Home AI Room Observer project.
+# Each entry defines a gate script, its current mode, and blocking behavior.
+#
+# mode: advisory = findings are reported but do NOT block CI/pipeline
+# mode: blocking = failures block progression (future state)
+# blocking: false = advisory; blocking: true = hard blocker
+
+gates:
+  quality-gate-evidence:
+    script: scripts/quality/check_quality_gate_evidence.py
+    mode: advisory
+    purpose: >
+      Detect inflated PASSED/VALIDATED statuses when mandatory quality gates
+      were skipped, recommended-only, interrupted (KeyboardInterrupt/timeout),
+      or contradicted by manifest/evidence files.
+    blocking: false
+    addedDate: "2026-06-08"
+    initialRunId: "20260607-quality-gate-evidence-enforcement"
+    promotionCriteria: >
+      Promote to blocking=true only after running in advisory mode across
+      at least 5 real evidence runs without false positives, and after
+      updating documentation-core to include this gate as a blocker.
