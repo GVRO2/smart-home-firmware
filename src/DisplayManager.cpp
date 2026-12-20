@@ -40,11 +40,13 @@ bool probeI2cAddress(uint8_t address) {
 
 }  // namespace
 
-DisplayManager::DisplayManager(uint8_t primaryAddress, uint8_t alternateAddress, bool useSh1106, uint8_t contrast)
+DisplayManager::DisplayManager(uint8_t primaryAddress, uint8_t alternateAddress, bool useSh1106, uint8_t contrast, unsigned int co2AlertPpm, float tempAlertCelsius)
     : primaryAddress_(primaryAddress),
       alternateAddress_(alternateAddress),
       useSh1106_(useSh1106),
-      contrast_(contrast) {
+      contrast_(contrast),
+      co2AlertPpm_(co2AlertPpm),
+      tempAlertCelsius_(tempAlertCelsius) {
     memset(bootSteps_, 0, sizeof(bootSteps_));
 }
 
@@ -118,7 +120,7 @@ void DisplayManager::update(const NodeStatus& status, unsigned long nowMs) {
     DisplayInputs inputs;
     inputs.booting = status.booting;
     inputs.wifiConnected = status.wifiConnected;
-    inputs.hasAlert = hasActiveAlert(status);
+    inputs.hasAlert = hasActiveAlert(status, co2AlertPpm_, tempAlertCelsius_);
 
     const DisplayScreen screen = resolveDisplayScreen(inputs, timing_, rotation_, nowMs);
     render(status, screen, nowMs);
@@ -166,6 +168,7 @@ void DisplayManager::renderFace(const NodeStatus& status, unsigned long nowMs) {
     exprInputs.mqttConnected = status.mqttConnected;
     exprInputs.audioPlaying = status.audioPlaying;
     exprInputs.motionRecentlyDetected = status.radarStateKnown && status.radarMotionDetected;
+    exprInputs.extendedInactivity = status.extendedInactivity;
     exprInputs.faultActive = status.sensorFault || status.connectivityFaultProlonged;
 
     const FaceExpression expression = resolveFaceExpression(exprInputs);
@@ -256,7 +259,7 @@ void DisplayManager::renderAlert(const NodeStatus& status) {
     u8g2.setFont(u8g2_font_6x10_tr);
     u8g2.drawStr(0, 10, "! ALERTAS !");
     u8g2.drawHLine(0, 13, SCREEN_WIDTH);
-    const AlertList alerts = evaluateAlerts(status);
+    const AlertList alerts = evaluateAlerts(status, co2AlertPpm_, tempAlertCelsius_);
     for (int i = 0; i < alerts.count; i++) {
         u8g2.drawStr(0, 25 + i * LINE_HEIGHT, alerts.items[i].c_str());
     }
@@ -277,11 +280,13 @@ void DisplayManager::renderOffline() {
 
 #else  // native test environment: hardware-free stub
 
-DisplayManager::DisplayManager(uint8_t primaryAddress, uint8_t alternateAddress, bool useSh1106, uint8_t contrast)
+DisplayManager::DisplayManager(uint8_t primaryAddress, uint8_t alternateAddress, bool useSh1106, uint8_t contrast, unsigned int co2AlertPpm, float tempAlertCelsius)
     : primaryAddress_(primaryAddress),
       alternateAddress_(alternateAddress),
       useSh1106_(useSh1106),
-      contrast_(contrast) {}
+      contrast_(contrast),
+      co2AlertPpm_(co2AlertPpm),
+      tempAlertCelsius_(tempAlertCelsius) {}
 
 bool DisplayManager::begin() { return false; }
 bool DisplayManager::isReady() const { return false; }

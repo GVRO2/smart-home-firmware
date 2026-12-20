@@ -37,4 +37,7 @@ struct NodeStatus {
     unsigned int co2Ppm = 0;
     bool radarMotionDetected = false;
     bool radarStateKnown = false;
+    // True when the radar saw no motion for longer than the configured rest
+    // window — real inactivity data driving the resting face.
+    bool extendedInactivity = false;
 };

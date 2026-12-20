@@ -87,10 +87,9 @@ inline DiagState diagFromSensor(bool healthy) {
 
 // ---------- Alerts ----------
 
-// Alert rules use only real, measured conditions. No environmental thresholds
-// (CO2/temperature limits) exist yet: the smart-home project defines none
-// (ADR-019 has no alerting rules), so none are invented here. The alert
-// infrastructure is ready to receive them once the project defines the rules.
+// Alert rules use only real, measured conditions. Environmental thresholds
+// are versioned in AppConfig.h (provisional owner decision, documented there)
+// and injected here — never hardcoded in the evaluation logic.
 
 struct AlertList {
     static constexpr int MAX_ALERTS = 4;
@@ -104,7 +103,7 @@ struct AlertList {
     }
 };
 
-inline AlertList evaluateAlerts(const NodeStatus& status) {
+inline AlertList evaluateAlerts(const NodeStatus& status, unsigned int co2AlertPpm, float tempAlertCelsius) {
     AlertList alerts;
     if (status.booting) {
         return alerts;  // faults during boot are not alerts yet
@@ -123,9 +122,15 @@ inline AlertList evaluateAlerts(const NodeStatus& status) {
     if (!status.co2SensorOk) {
         alerts.add("FALHA SENSOR SCD40");
     }
+    if (status.hasCo2 && status.co2Ppm > co2AlertPpm) {
+        alerts.add("CO2 ELEVADO");
+    }
+    if (status.hasTemperature && status.temperatureCelsius > tempAlertCelsius) {
+        alerts.add("TEMPERATURA ELEVADA");
+    }
     return alerts;
 }
 
-inline bool hasActiveAlert(const NodeStatus& status) {
-    return evaluateAlerts(status).count > 0;
+inline bool hasActiveAlert(const NodeStatus& status, unsigned int co2AlertPpm, float tempAlertCelsius) {
+    return evaluateAlerts(status, co2AlertPpm, tempAlertCelsius).count > 0;
 }

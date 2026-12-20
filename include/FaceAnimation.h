@@ -28,6 +28,7 @@ struct FaceExpressionInputs {
     bool mqttConnected = false;
     bool audioPlaying = false;
     bool motionRecentlyDetected = false;
+    bool extendedInactivity = false;
     bool faultActive = false;
 };
 
@@ -43,6 +44,9 @@ inline FaceExpression resolveFaceExpression(const FaceExpressionInputs& in) {
     }
     if (in.motionRecentlyDetected) {
         return FaceExpression::Attention;
+    }
+    if (in.extendedInactivity) {
+        return FaceExpression::Resting;
     }
     return FaceExpression::Available;
 }

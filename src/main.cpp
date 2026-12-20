@@ -59,7 +59,7 @@ AudioPlaybackQueue audioPlaybackQueue;
 AudioPlaybackService audioPlaybackService(audioOutputDriver, audioStatusPublisher, audioPlaybackQueue);
 std::string audioCommandTopic = buildAudioCommandTopic(ROOM_SLUG, DEVICE_EXTERNAL_ID);
 StatusIndicators statusIndicators(RED_LED_PIN, GREEN_LED_PIN);
-DisplayManager displayManager(OLED_I2C_ADDRESS, OLED_I2C_ADDRESS_ALT, OLED_CONTROLLER_SH1106, OLED_CONTRAST);
+DisplayManager displayManager(OLED_I2C_ADDRESS, OLED_I2C_ADDRESS_ALT, OLED_CONTROLLER_SH1106, OLED_CONTRAST, CO2_ALERT_THRESHOLD_PPM, TEMP_ALERT_THRESHOLD_CELSIUS);
 NodeStatus nodeStatus;
 bool audioServiceReadyAtBoot = false;
 bool bootCompleted = false;
@@ -603,6 +603,7 @@ void loop() {
         lastRadarMotionAt = now;
     }
     nodeStatus.radarMotionDetected = (now - lastRadarMotionAt) < FACE_ATTENTION_WINDOW_MS;
+    nodeStatus.extendedInactivity = lastRadarMotionAt > 0 && (now - lastRadarMotionAt) >= FACE_REST_AFTER_MS;
 
     consecutiveDhtFailures = (reading.hasTemperature || reading.hasHumidity) ? 0 : consecutiveDhtFailures + 1;
     consecutiveLightFailures = reading.hasLuminosity ? 0 : consecutiveLightFailures + 1;

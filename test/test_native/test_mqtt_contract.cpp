@@ -200,6 +200,13 @@ void shouldCapAlertListAtMaximum();
 void shouldStayInertWhenOledAbsent();
 void shouldReportZeroAddressWhenOledAbsent();
 void shouldStayInertWhenLedPinsUnavailable();
+void shouldAlertWhenCo2ExceedsThreshold();
+void shouldNotAlertWhenCo2AtThreshold();
+void shouldAlertWhenTemperatureExceedsThreshold();
+void shouldNotInventEnvironmentalDataWhenReadingsMissing();
+void shouldResolveRestingExpressionAfterExtendedInactivity();
+void shouldPreferAttentionOverResting();
+void shouldKeepRestingEyesClosed();
 
 void shouldBuildOfficialMqttTopicWhenRoomAndDeviceAreProvided() {
     std::string topic = buildEnvironmentTopic("bedroom", "esp32-bedroom-01");
@@ -1320,5 +1327,12 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldStayInertWhenOledAbsent);
     RUN_TEST(shouldReportZeroAddressWhenOledAbsent);
     RUN_TEST(shouldStayInertWhenLedPinsUnavailable);
+    RUN_TEST(shouldAlertWhenCo2ExceedsThreshold);
+    RUN_TEST(shouldNotAlertWhenCo2AtThreshold);
+    RUN_TEST(shouldAlertWhenTemperatureExceedsThreshold);
+    RUN_TEST(shouldNotInventEnvironmentalDataWhenReadingsMissing);
+    RUN_TEST(shouldResolveRestingExpressionAfterExtendedInactivity);
+    RUN_TEST(shouldPreferAttentionOverResting);
+    RUN_TEST(shouldKeepRestingEyesClosed);
     return UNITY_END();
 }

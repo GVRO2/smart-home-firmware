@@ -218,15 +218,15 @@ void shouldBuildDiagnosticsLines() {
 void shouldNotAlertWhileBooting() {
     NodeStatus status;
     status.booting = true;
-    TEST_ASSERT_EQUAL(0, evaluateAlerts(status).count);
-    TEST_ASSERT_FALSE(hasActiveAlert(status));
+    TEST_ASSERT_EQUAL(0, evaluateAlerts(status, 1000, 30.0f).count);
+    TEST_ASSERT_FALSE(hasActiveAlert(status, 1000, 30.0f));
 }
 
 void shouldAlertOnWifiLoss() {
     NodeStatus status;
     status.booting = false;
     status.wifiConnected = false;
-    const AlertList alerts = evaluateAlerts(status);
+    const AlertList alerts = evaluateAlerts(status, 1000, 30.0f);
     TEST_ASSERT_TRUE(alerts.count >= 1);
     TEST_ASSERT_EQUAL_STRING("WIFI DESCONECTADO", alerts.items[0].c_str());
 }
@@ -236,7 +236,7 @@ void shouldAlertOnMqttLossOnlyWhenWifiUp() {
     status.booting = false;
     status.wifiConnected = true;
     status.mqttConnected = false;
-    const AlertList alerts = evaluateAlerts(status);
+    const AlertList alerts = evaluateAlerts(status, 1000, 30.0f);
     bool foundMqtt = false;
     for (int i = 0; i < alerts.count; i++) {
         if (alerts.items[i] == "MQTT DESCONECTADO") foundMqtt = true;
@@ -252,7 +252,7 @@ void shouldAlertOnSensorFailures() {
     status.dhtOk = false;
     status.lightSensorOk = false;
     status.co2SensorOk = false;
-    const AlertList alerts = evaluateAlerts(status);
+    const AlertList alerts = evaluateAlerts(status, 1000, 30.0f);
     TEST_ASSERT_EQUAL(3, alerts.count);
 }
 
@@ -264,7 +264,7 @@ void shouldNotAlertWhenEverythingHealthy() {
     status.dhtOk = true;
     status.lightSensorOk = true;
     status.co2SensorOk = true;
-    TEST_ASSERT_EQUAL(0, evaluateAlerts(status).count);
+    TEST_ASSERT_EQUAL(0, evaluateAlerts(status, 1000, 30.0f).count);
 }
 
 void shouldCapAlertListAtMaximum() {
@@ -274,5 +274,81 @@ void shouldCapAlertListAtMaximum() {
     status.dhtOk = false;
     status.lightSensorOk = false;
     status.co2SensorOk = false;
-    TEST_ASSERT_TRUE(evaluateAlerts(status).count <= AlertList::MAX_ALERTS);
+    TEST_ASSERT_TRUE(evaluateAlerts(status, 1000, 30.0f).count <= AlertList::MAX_ALERTS);
+}
+
+void shouldAlertWhenCo2ExceedsThreshold() {
+    NodeStatus status;
+    status.booting = false;
+    status.wifiConnected = true;
+    status.mqttConnected = true;
+    status.dhtOk = true;
+    status.lightSensorOk = true;
+    status.co2SensorOk = true;
+    status.hasCo2 = true;
+    status.co2Ppm = 1001;
+    const AlertList alerts = evaluateAlerts(status, 1000, 30.0f);
+    TEST_ASSERT_EQUAL(1, alerts.count);
+    TEST_ASSERT_EQUAL_STRING("CO2 ELEVADO", alerts.items[0].c_str());
+}
+
+void shouldNotAlertWhenCo2AtThreshold() {
+    NodeStatus status;
+    status.booting = false;
+    status.wifiConnected = true;
+    status.mqttConnected = true;
+    status.dhtOk = true;
+    status.lightSensorOk = true;
+    status.co2SensorOk = true;
+    status.hasCo2 = true;
+    status.co2Ppm = 1000;
+    TEST_ASSERT_EQUAL(0, evaluateAlerts(status, 1000, 30.0f).count);
+}
+
+void shouldAlertWhenTemperatureExceedsThreshold() {
+    NodeStatus status;
+    status.booting = false;
+    status.wifiConnected = true;
+    status.mqttConnected = true;
+    status.dhtOk = true;
+    status.lightSensorOk = true;
+    status.co2SensorOk = true;
+    status.hasTemperature = true;
+    status.temperatureCelsius = 30.1f;
+    const AlertList alerts = evaluateAlerts(status, 1000, 30.0f);
+    TEST_ASSERT_EQUAL(1, alerts.count);
+    TEST_ASSERT_EQUAL_STRING("TEMPERATURA ELEVADA", alerts.items[0].c_str());
+}
+
+void shouldNotInventEnvironmentalDataWhenReadingsMissing() {
+    NodeStatus status;
+    status.booting = false;
+    status.wifiConnected = true;
+    status.mqttConnected = true;
+    status.dhtOk = true;
+    status.lightSensorOk = true;
+    status.co2SensorOk = true;
+    TEST_ASSERT_EQUAL(0, evaluateAlerts(status, 1000, 30.0f).count);
+}
+
+void shouldResolveRestingExpressionAfterExtendedInactivity() {
+    FaceExpressionInputs in;
+    in.wifiConnected = true;
+    in.mqttConnected = true;
+    in.extendedInactivity = true;
+    TEST_ASSERT_EQUAL(FaceExpression::Resting, resolveFaceExpression(in));
+}
+
+void shouldPreferAttentionOverResting() {
+    FaceExpressionInputs in;
+    in.wifiConnected = true;
+    in.mqttConnected = true;
+    in.motionRecentlyDetected = true;
+    in.extendedInactivity = true;
+    TEST_ASSERT_EQUAL(FaceExpression::Attention, resolveFaceExpression(in));
+}
+
+void shouldKeepRestingEyesClosed() {
+    const FaceFrame frame = computeFaceFrame(FaceExpression::Resting, 5000);
+    TEST_ASSERT_FALSE(frame.eyesOpen);
 }

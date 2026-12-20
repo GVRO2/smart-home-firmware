@@ -65,3 +65,11 @@ constexpr unsigned long DISPLAY_ALERT_MS = 6000;
 constexpr unsigned long DISPLAY_ANIMATION_FRAME_MS = 120;  // ~8 fps, leve para o barramento I2C
 // "Movimento recente" para a expressao de atencao do rosto.
 constexpr unsigned long FACE_ATTENTION_WINDOW_MS = 8000;
+
+// Thresholds ambientais PROVISORIOS (decisao do dono do projeto em 2026-12-20,
+// ate existir regra formal no backend). Referencia amplamente usada de qualidade
+// de ar interior: CO2 acima de 1000 ppm indica ventilacao necessaria.
+constexpr unsigned int CO2_ALERT_THRESHOLD_PPM = 1000;
+constexpr float TEMP_ALERT_THRESHOLD_CELSIUS = 30.0f;
+// Inatividade do radar alem da qual o rosto entra em repouso (dado real).
+constexpr unsigned long FACE_REST_AFTER_MS = 600000;

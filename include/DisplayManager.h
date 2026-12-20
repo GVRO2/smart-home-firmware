@@ -16,7 +16,7 @@
 // zero bus time once drawn.
 class DisplayManager {
 public:
-    DisplayManager(uint8_t primaryAddress, uint8_t alternateAddress, bool useSh1106, uint8_t contrast);
+    DisplayManager(uint8_t primaryAddress, uint8_t alternateAddress, bool useSh1106, uint8_t contrast, unsigned int co2AlertPpm = 1000, float tempAlertCelsius = 30.0f);
 
     bool begin();
     bool isReady() const;
@@ -43,6 +43,8 @@ private:
     uint8_t alternateAddress_;
     bool useSh1106_;
     uint8_t contrast_;
+    unsigned int co2AlertPpm_ = 1000;
+    float tempAlertCelsius_ = 30.0f;
     bool ready_ = false;
     uint8_t address_ = 0;
 
