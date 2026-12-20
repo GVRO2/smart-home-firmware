@@ -9,7 +9,7 @@ ESP32 DevKit V1 com DHT22/AM2302 e BH1750/GY-302.
 - DHT22/AM2302: temperatura e umidade.
 - BH1750/GY-302: luminosidade.
 
-Presenca e som sao reservados no mapeamento de pinos, mas seus drivers nao estao implementados. Microfone continua fora do escopo. O audio local e suportado conforme ADR-0004.
+Nao ha sensor de presenca instalado (`PRESENCE_SENSOR_INSTALLED = false`): `presenceDetected` nao e publicado. Nao ha sensor de som instalado (`SOUND_SENSOR_INSTALLED = false`). Radar RCWL-0516 e CO2 do SCD40 sao somente diagnostico serial, fora do payload MQTT. Microfone continua fora do escopo. O audio local e suportado conforme ADR-0004.
 
 ## Pinagem oficial
 
@@ -17,9 +17,11 @@ Presenca e som sao reservados no mapeamento de pinos, mas seus drivers nao estao
 - BH1750 SDA: GPIO 21.
 - BH1750 SCL: GPIO 22.
 - BH1750 address: `0x23`.
+- SCD40 address: `0x62` (mesmo SDA/SCL do BH1750; diagnostico serial).
 - LED heartbeat: GPIO 2.
-- Presence OUT: GPIO 27.
-- Sound AO: GPIO 34.
+- Presence OUT: GPIO 27 (reservado; sem sensor instalado).
+- Radar OUT: GPIO 32.
+- Sound AO: GPIO 34 (reservado; sem sensor instalado).
 - MAX98357A BCLK/SCK: GPIO 26.
 - MAX98357A LRC/WS: GPIO 25.
 - MAX98357A DIN: GPIO 33.

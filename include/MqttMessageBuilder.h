@@ -50,6 +50,10 @@ inline std::string buildEnvironmentPayloadJson(
         document["presenceDetected"] = reading.presenceDetected;
     }
 
+    if (reading.hasCo2) {
+        document["co2Ppm"] = reading.co2Ppm;
+    }
+
     if (!ipAddress.empty()) {
         document["ipAddress"] = ipAddress;
     }

@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "MqttCredentials.h"
 #include "MqttMessageBuilder.h"
 
 MqttPublisher::MqttPublisher(
@@ -68,8 +69,16 @@ bool MqttPublisher::publishEnvironment(const EnvironmentReading& reading, const 
     return client_.publish(topic.c_str(), payload.c_str());
 }
 
+void MqttPublisher::setCredentials(const char* username, const char* password) {
+    username_ = username;
+    password_ = password;
+}
+
 void MqttPublisher::connectInternal() {
-    if (client_.connect(deviceExternalId_)) {
+    bool connected = hasMqttCredentials(username_, password_)
+        ? client_.connect(deviceExternalId_, username_, password_)
+        : client_.connect(deviceExternalId_, nullptr, nullptr);
+    if (connected) {
         subscribeAudioCommands();
     }
 }

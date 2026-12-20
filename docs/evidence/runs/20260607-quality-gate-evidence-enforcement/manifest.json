@@ -1,0 +1,179 @@
+{
+  "runId": "20260607-quality-gate-evidence-enforcement",
+  "status": "QUALITY_GATE_EVIDENCE_ENFORCEMENT_RECONCILED_WITH_WARNINGS",
+  "scope": "governance-quality-gate-evidence-validation-only",
+  "reconciliationReason": "Prior run declared ADVISORY_IMPLEMENTED_WITH_EXPECTED_FINDINGS but evidence files referenced a fixture (good-passed-run) rather than real checker execution output. This reconciliation run re-executed all mandatory commands and replaces evidence with real outputs.",
+  "productCodeChanged": false,
+  "backendCodeChanged": false,
+  "firmwareCodeChanged": false,
+  "parentGovernanceKitChanged": false,
+  "governanceKitPinChanged": false,
+  "runtimeValidationExecuted": false,
+  "physicalE2eExecuted": false,
+  "hardwareValidationExecuted": false,
+  "qualityGatesSkipped": false,
+  "evidenceCompressed": false,
+  "evidenceMoved": false,
+  "evidenceDeleted": false,
+  "qualityGateEvidenceCheckerCreated": true,
+  "registeredAsAdvisory": true,
+  "registeredAsBlocking": false,
+  "filesCreated": [
+    "scripts/quality/check_quality_gate_evidence.py",
+    "scripts/quality/test_check_quality_gate_evidence.py",
+    "tests/fixtures/evidence/quality-gate-evidence/good-passed-run/manifest.json",
+    "tests/fixtures/evidence/quality-gate-evidence/good-passed-run/commands.md",
+    "tests/fixtures/evidence/quality-gate-evidence/good-passed-run/validation-results.md",
+    "tests/fixtures/evidence/quality-gate-evidence/bad-skipped-tests-run/manifest.json",
+    "tests/fixtures/evidence/quality-gate-evidence/bad-skipped-tests-run/commands.md",
+    "tests/fixtures/evidence/quality-gate-evidence/bad-recommended-only-run/manifest.json",
+    "tests/fixtures/evidence/quality-gate-evidence/bad-recommended-only-run/commands.md",
+    "tests/fixtures/evidence/quality-gate-evidence/bad-keyboardinterrupt-run/manifest.json",
+    "tests/fixtures/evidence/quality-gate-evidence/bad-keyboardinterrupt-run/commands.md",
+    "tests/fixtures/evidence/quality-gate-evidence/bad-keyboardinterrupt-run/validation-results.md",
+    "tests/fixtures/evidence/quality-gate-evidence/code-only-pending-validation-run/manifest.json",
+    "tests/fixtures/evidence/quality-gate-evidence/code-only-pending-validation-run/commands.md",
+    "docs/governance/gate-registry.yaml",
+    "docs/evidence/runs/20260607-quality-gate-evidence-enforcement/"
+  ],
+  "fixtureClassification": {
+    "note": "All tests/fixtures/evidence/quality-gate-evidence/* files are test scaffolding. runId: good-passed-run is a FIXTURE, NOT real P0 evidence.",
+    "fixtures": [
+      "tests/fixtures/evidence/quality-gate-evidence/good-passed-run/manifest.json",
+      "tests/fixtures/evidence/quality-gate-evidence/bad-skipped-tests-run/manifest.json",
+      "tests/fixtures/evidence/quality-gate-evidence/bad-recommended-only-run/manifest.json",
+      "tests/fixtures/evidence/quality-gate-evidence/bad-keyboardinterrupt-run/manifest.json",
+      "tests/fixtures/evidence/quality-gate-evidence/code-only-pending-validation-run/manifest.json"
+    ]
+  },
+  "testResults": {
+    "command": "py -3 scripts\\quality\\test_check_quality_gate_evidence.py",
+    "executedAt": "2026-06-08T17:41Z",
+    "totalTests": 29,
+    "passedTests": 29,
+    "failedTests": 0,
+    "duration": "~0.261s",
+    "exitCode": 0,
+    "rawOutput": "Ran 29 tests in 0.261s\nOK",
+    "environment": "python-unittest"
+  },
+  "advisoryChecks": {
+    "wifiIpPayloadRun": {
+      "command": "py -3 scripts\\quality\\check_quality_gate_evidence.py --run docs\\evidence\\runs\\20260607-firmware-known-wifi-networks-and-ip-payload --advisory --json-out docs\\audit\\tmp\\quality-gate-evidence-device-network-address-20260607.json",
+      "executedAt": "2026-06-08T17:41Z",
+      "runChecked": "20260607-firmware-known-wifi-networks-and-ip-payload",
+      "status": "QUALITY_GATE_EVIDENCE_ADVISORY_FINDINGS",
+      "exitCode": 0,
+      "runsChecked": 1,
+      "blockers": 2,
+      "warnings": 1,
+      "info": 2,
+      "jsonReport": "docs/audit/tmp/quality-gate-evidence-device-network-address-20260607.json",
+      "jsonValid": true,
+      "detectedIssues": [
+        "HARDWARE_CLAIM_WITHOUT_PHYSICAL_E2E",
+        "RUNTIME_CLAIM_WITHOUT_EXECUTION",
+        "MANIFEST_MISSING_FIELD (qualityGatesSkipped)",
+        "RECOMMENDED_COMMANDS_CORRECTLY_SEPARATED (INFO)",
+        "NATIVE_TESTS_NOT_HARDWARE_VALIDATION (INFO)"
+      ]
+    },
+    "changedOnlyRun": {
+      "command": "py -3 scripts\\quality\\check_quality_gate_evidence.py --changed-only --advisory --json-out docs\\audit\\tmp\\quality-gate-evidence-changed-only-20260607.json",
+      "executedAt": "2026-06-08T17:41Z",
+      "status": "QUALITY_GATE_EVIDENCE_ADVISORY_FINDINGS",
+      "exitCode": 0,
+      "runsChecked": 3,
+      "blockers": 4,
+      "warnings": 0,
+      "info": 0,
+      "jsonReport": "docs/audit/tmp/quality-gate-evidence-changed-only-20260607.json",
+      "jsonValid": true,
+      "detectedIssues": [
+        "INTERRUPTED_GATE_USER_INTERRUPTION in 20260607-quality-gate-evidence-enforcement (advisory false positive — text from TC-06 docs)",
+        "HARDWARE_CLAIM_WITHOUT_PHYSICAL_E2E in 20260607-quality-gate-evidence-enforcement",
+        "MISSING_MANIFEST in 20260531-2117-firmware-approval-review-physical",
+        "MISSING_MANIFEST in 20260531-2137-firmware-approval-review-physical"
+      ]
+    }
+  },
+  "jsonValidation": {
+    "deviceNetworkAddressReport": {
+      "command": "python -m json.tool docs\\audit\\tmp\\quality-gate-evidence-device-network-address-20260607.json",
+      "exitCode": 0,
+      "valid": true
+    },
+    "changedOnlyReport": {
+      "command": "python -m json.tool docs\\audit\\tmp\\quality-gate-evidence-changed-only-20260607.json",
+      "exitCode": 0,
+      "valid": true
+    }
+  },
+  "gitChecks": {
+    "diffCheck": {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "result": "No whitespace errors"
+    },
+    "statusShort": {
+      "command": "git status --short",
+      "exitCode": 0,
+      "result": "Only new untracked files — no modifications to existing tracked files"
+    }
+  },
+  "toolingGaps": [
+    {
+      "script": "scripts/quality/check_evidence_run_consistency.py",
+      "status": "TOOLING_GAP",
+      "reason": "SCRIPT_NOT_FOUND in repository"
+    },
+    {
+      "script": "scripts/quality/check_evidence_reference_policy.py",
+      "status": "TOOLING_GAP",
+      "reason": "SCRIPT_NOT_FOUND in repository"
+    },
+    {
+      "script": "scripts/quality/check_evidence_redirect_registry.py",
+      "status": "TOOLING_GAP",
+      "reason": "SCRIPT_NOT_FOUND in repository"
+    },
+    {
+      "script": "scripts/quality/check_documentation_status_consistency.py",
+      "status": "TOOLING_GAP",
+      "reason": "SCRIPT_NOT_FOUND in repository"
+    },
+    {
+      "script": "scripts/governance/run-profile.ps1",
+      "status": "TOOLING_GAP",
+      "reason": "SCRIPT_NOT_FOUND in repository"
+    }
+  ],
+  "runPathDiscrepancy": {
+    "note": "Reconciliation mission referenced run path 'docs/evidence/runs/20260607-device-network-address-from-mqtt' which does not exist. The actual run checked is '20260607-firmware-known-wifi-networks-and-ip-payload'. Advisory check was executed against the real existing run.",
+    "referencedPath": "docs/evidence/runs/20260607-device-network-address-from-mqtt",
+    "actualPath": "docs/evidence/runs/20260607-firmware-known-wifi-networks-and-ip-payload",
+    "existsInRepo": false
+  },
+  "nonClaims": [
+    "physical-e2e-not-run",
+    "hardware-validation-not-claimed",
+    "runtime-validation-not-run",
+    "product-code-not-changed",
+    "backend-code-not-changed",
+    "firmware-code-not-changed",
+    "parent-governance-kit-not-changed",
+    "governance-kit-pin-not-changed",
+    "evidence-runs-not-altered",
+    "blocking-not-registered",
+    "git-add-dot-not-used",
+    "pr-not-declared",
+    "commit-not-made",
+    "merge-not-made",
+    "fixture-not-cited-as-real-evidence",
+    "device-network-address-run-does-not-exist-in-repo"
+  ],
+  "timestamp": "2026-06-08T17:44:00Z",
+  "reconciliationTimestamp": "2026-06-08T17:44:00Z",
+  "platform": "windows",
+  "toolchain": "python-3.11"
+}

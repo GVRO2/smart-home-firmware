@@ -37,6 +37,8 @@ Leitura BH1750 invalida.
 - confirme Wi-Fi local;
 - confirme host/porta em `include/Secrets.h`;
 - confirme que o broker aceita conexao local;
+- `rc=5` (nao autorizado): confira `MQTT_USERNAME_VALUE` e `MQTT_PASSWORD_VALUE`
+  em `include/Secrets.h` e o usuario cadastrado no broker (ADR-0006);
 - confira NTP: sem horario UTC valido, a publicacao e cancelada.
 
 ## Secrets

@@ -1,0 +1,20 @@
+{
+  "runId": "code-only-pending-validation-run",
+  "status": "IMPLEMENTED_PENDING_VALIDATION",
+  "scope": "firmware-feature-new-sensor",
+  "productCodeChanged": true,
+  "backendCodeChanged": false,
+  "firmwareCodeChanged": true,
+  "runtimeValidationExecuted": false,
+  "physicalE2eExecuted": false,
+  "hardwareValidationExecuted": false,
+  "qualityGatesSkipped": false,
+  "filesCreated": [
+    "include/NewSensor.h",
+    "src/NewSensor.cpp"
+  ],
+  "filesModified": [
+    "src/main.cpp"
+  ],
+  "note": "FIXTURE: This is a CORRECT run. Status is IMPLEMENTED_PENDING_VALIDATION — no gates required. Should produce INFO only."
+}

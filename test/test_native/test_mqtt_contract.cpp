@@ -10,6 +10,7 @@
 #include "AudioStatusPublisher.h"
 #include "EnvironmentReading.h"
 #include "IMqttClient.h"
+#include "MqttCredentials.h"
 #include "mocks/MockAudioOutputDriver.h"
 #include "MqttMessageBuilder.h"
 #include "MqttPublisher.h"
@@ -33,6 +34,9 @@ public:
     int subscribeCalls = 0;
     int loopCalls = 0;
     std::string lastClientId;
+    bool lastConnectHadCredentials = false;
+    std::string lastUsername;
+    std::string lastPassword;
     std::string lastTopic;
     std::string lastPayload;
     std::string lastSubscription;
@@ -41,9 +45,12 @@ public:
         return connectedValue;
     }
 
-    bool connect(const char* clientId) override {
+    bool connect(const char* clientId, const char* username, const char* password) override {
         ++connectCalls;
         lastClientId = clientId;
+        lastConnectHadCredentials = username != nullptr && password != nullptr;
+        lastUsername = username != nullptr ? username : "";
+        lastPassword = password != nullptr ? password : "";
         connectedValue = connectResult;
         return connectResult;
     }
@@ -114,6 +121,36 @@ void shouldRejectReadingWhenLuminosityIsInvalid();
 void shouldAcceptReadingWhenPresenceIsValid();
 void shouldAcceptReadingWhenPresenceIsFalse();
 void shouldBeCollisionFreeAndSafe();
+void shouldClassifyLineAsFloatingWhenLevelFollowsInternalPull();
+void shouldClassifyLineAsDrivenLowWhenSensorHoldsLowAgainstPullUp();
+void shouldClassifyLineAsDrivenHighWhenSensorHoldsHighAgainstPullDown();
+void shouldClassifyLineAsInconsistentWhenLevelOpposesBothPulls();
+void shouldNotReportPresenceFromFloatingLine();
+void shouldNotReportPresenceFromInconsistentLine();
+void shouldReportNoPresenceFromDrivenLowLine();
+void shouldReportPresenceFromDrivenHighLine();
+void shouldNameDigitalLineStatesForSerialLogs();
+void shouldComputeSoundStatsFromSamples();
+void shouldRejectSoundStatsWithoutSamples();
+void shouldNotOverflowSoundAverageAtFullScale();
+void shouldMatchDocumentedHardwareMap();
+void shouldNotDeclarePresenceSensorWithoutInstalledHardware();
+void shouldNotSampleSoundSensorWithoutInstalledHardware();
+void shouldOnlyProbeDigitalMotionLinesOnPinsWithInternalPulls();
+void shouldComputeSensirionCrcReferenceVector();
+void shouldDecodeValidScd4xMeasurement();
+void shouldRejectScd4xMeasurementWithBadCrc();
+void shouldRejectScd4xMeasurementWithZeroCo2();
+void shouldReadScd4xDataReadyFromLowElevenBits();
+void shouldShareI2cBusBetweenBh1750AndScd40();
+void shouldDecodeScd4xSerialNumberFromThreeWords();
+void shouldRejectScd4xSerialNumberWithBadCrc();
+void shouldProbeScd4xIdleOnlyAfterRepeatedNotReady();
+void shouldIncludeCo2PpmAsIntegerWhenReadingHasCo2();
+void shouldOmitCo2PpmWhenReadingHasNoCo2();
+void shouldTreatCo2AsValidSensorValue();
+void shouldApplyOnlyValidScd4xMeasurementToReading();
+void shouldRejectCo2AboveBackendContractRange();
 
 void shouldBuildOfficialMqttTopicWhenRoomAndDeviceAreProvided() {
     std::string topic = buildEnvironmentTopic("bedroom", "esp32-bedroom-01");
@@ -411,6 +448,47 @@ void shouldSubscribeAudioCommandTopicAfterMqttConnect() {
 
     TEST_ASSERT_EQUAL(1, client.subscribeCalls);
     TEST_ASSERT_EQUAL_STRING("home/bedroom/esp32-bedroom-01/audio/command", client.lastSubscription.c_str());
+}
+
+void shouldConnectAnonymouslyWhenNoMqttCredentialsAreConfigured() {
+    FakeMqttClient client;
+    MqttPublisher publisher(client, "bedroom", "esp32-bedroom-01", "192.168.1.200", 1883);
+
+    publisher.connect();
+
+    TEST_ASSERT_EQUAL(1, client.connectCalls);
+    TEST_ASSERT_EQUAL_STRING("esp32-bedroom-01", client.lastClientId.c_str());
+    TEST_ASSERT_FALSE(client.lastConnectHadCredentials);
+}
+
+void shouldConnectWithConfiguredMqttCredentials() {
+    FakeMqttClient client;
+    MqttPublisher publisher(client, "bedroom", "esp32-bedroom-01", "192.168.1.200", 1883);
+
+    publisher.setCredentials("esp32-bedroom-01", "fake-value-for-native-test");
+    publisher.connect();
+
+    TEST_ASSERT_TRUE(client.lastConnectHadCredentials);
+    TEST_ASSERT_EQUAL_STRING("esp32-bedroom-01", client.lastUsername.c_str());
+    TEST_ASSERT_EQUAL_STRING("fake-value-for-native-test", client.lastPassword.c_str());
+}
+
+void shouldTreatIncompleteMqttCredentialsAsAnonymous() {
+    FakeMqttClient client;
+    MqttPublisher publisher(client, "bedroom", "esp32-bedroom-01", "192.168.1.200", 1883);
+
+    publisher.setCredentials("esp32-bedroom-01", "");
+    publisher.connect();
+
+    TEST_ASSERT_FALSE(client.lastConnectHadCredentials);
+}
+
+void shouldRecognizeOnlyCompleteMqttCredentials() {
+    TEST_ASSERT_TRUE(hasMqttCredentials("esp32-bedroom-01", "x"));
+    TEST_ASSERT_FALSE(hasMqttCredentials("", "x"));
+    TEST_ASSERT_FALSE(hasMqttCredentials("esp32-bedroom-01", ""));
+    TEST_ASSERT_FALSE(hasMqttCredentials(nullptr, "x"));
+    TEST_ASSERT_FALSE(hasMqttCredentials("esp32-bedroom-01", nullptr));
 }
 
 void shouldParseValidPlayAudioUrlCommand() {
@@ -1114,5 +1192,39 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldAllowSecondAudioUrlAfterFirstCompletesBetweenLoops);
     RUN_TEST(shouldRejectAudioPlaybackWhenDriverCannotStart);
     RUN_TEST(shouldBeCollisionFreeAndSafe);
+    RUN_TEST(shouldClassifyLineAsFloatingWhenLevelFollowsInternalPull);
+    RUN_TEST(shouldClassifyLineAsDrivenLowWhenSensorHoldsLowAgainstPullUp);
+    RUN_TEST(shouldClassifyLineAsDrivenHighWhenSensorHoldsHighAgainstPullDown);
+    RUN_TEST(shouldClassifyLineAsInconsistentWhenLevelOpposesBothPulls);
+    RUN_TEST(shouldNotReportPresenceFromFloatingLine);
+    RUN_TEST(shouldNotReportPresenceFromInconsistentLine);
+    RUN_TEST(shouldReportNoPresenceFromDrivenLowLine);
+    RUN_TEST(shouldReportPresenceFromDrivenHighLine);
+    RUN_TEST(shouldNameDigitalLineStatesForSerialLogs);
+    RUN_TEST(shouldComputeSoundStatsFromSamples);
+    RUN_TEST(shouldRejectSoundStatsWithoutSamples);
+    RUN_TEST(shouldNotOverflowSoundAverageAtFullScale);
+    RUN_TEST(shouldMatchDocumentedHardwareMap);
+    RUN_TEST(shouldNotDeclarePresenceSensorWithoutInstalledHardware);
+    RUN_TEST(shouldNotSampleSoundSensorWithoutInstalledHardware);
+    RUN_TEST(shouldOnlyProbeDigitalMotionLinesOnPinsWithInternalPulls);
+    RUN_TEST(shouldComputeSensirionCrcReferenceVector);
+    RUN_TEST(shouldDecodeValidScd4xMeasurement);
+    RUN_TEST(shouldRejectScd4xMeasurementWithBadCrc);
+    RUN_TEST(shouldRejectScd4xMeasurementWithZeroCo2);
+    RUN_TEST(shouldReadScd4xDataReadyFromLowElevenBits);
+    RUN_TEST(shouldShareI2cBusBetweenBh1750AndScd40);
+    RUN_TEST(shouldDecodeScd4xSerialNumberFromThreeWords);
+    RUN_TEST(shouldRejectScd4xSerialNumberWithBadCrc);
+    RUN_TEST(shouldProbeScd4xIdleOnlyAfterRepeatedNotReady);
+    RUN_TEST(shouldIncludeCo2PpmAsIntegerWhenReadingHasCo2);
+    RUN_TEST(shouldOmitCo2PpmWhenReadingHasNoCo2);
+    RUN_TEST(shouldTreatCo2AsValidSensorValue);
+    RUN_TEST(shouldApplyOnlyValidScd4xMeasurementToReading);
+    RUN_TEST(shouldRejectCo2AboveBackendContractRange);
+    RUN_TEST(shouldConnectAnonymouslyWhenNoMqttCredentialsAreConfigured);
+    RUN_TEST(shouldConnectWithConfiguredMqttCredentials);
+    RUN_TEST(shouldTreatIncompleteMqttCredentialsAsAnonymous);
+    RUN_TEST(shouldRecognizeOnlyCompleteMqttCredentials);
     return UNITY_END();
 }

@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "MqttCredentials.h"
 #include "MqttMessageBuilder.h"
 
 namespace {
@@ -52,6 +53,11 @@ void MqttPublisher::loop() {
 void MqttPublisher::setAudioCommandTopic(const char* topic) {
     audioCommandTopic_ = topic;
     subscribeAudioCommands();
+}
+
+void MqttPublisher::setCredentials(const char* username, const char* password) {
+    username_ = username;
+    password_ = password;
 }
 
 void MqttPublisher::setLocalIpAddress(const std::string& ipAddress) {
@@ -139,8 +145,20 @@ void MqttPublisher::connectInternal() {
     Serial.print(" port=");
     Serial.print(port_);
     Serial.print(" clientId=");
-    Serial.println(deviceExternalId_);
-    if (client_.connect(deviceExternalId_)) {
+    Serial.print(deviceExternalId_);
+    bool authenticated = hasMqttCredentials(username_, password_);
+    // Only the username is logged, never the password.
+    Serial.print(" auth=");
+    if (authenticated) {
+        Serial.print("password username=");
+        Serial.println(username_);
+    } else {
+        Serial.println("anonymous");
+    }
+    bool connected = authenticated
+        ? client_.connect(deviceExternalId_, username_, password_)
+        : client_.connect(deviceExternalId_, nullptr, nullptr);
+    if (connected) {
         Serial.println("[MQTT] connected");
         subscribeAudioCommands();
     } else {

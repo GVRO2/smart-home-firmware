@@ -37,7 +37,7 @@ ESP32 DevKit V1 operado em laboratorio/rede residencial local.
 - DHT22/AM2302: temperatura e umidade.
 - BH1750/GY-302: luminosidade em lux.
 
-Sensores de presenca e som sao reservados no mapeamento de pinos (GPIO 27 e GPIO 34), mas seus drivers ainda nao foram implementados na POC atual.
+Nao ha sensor de presenca instalado: GPIO 27 fica reservado e `PRESENCE_SENSOR_INSTALLED = false` impede leitura e publicacao de `presenceDetected`. Se um PIR for instalado, ele usa deteccao de linha solta (ADR-0005). Nao ha sensor de som instalado (GPIO 34 reservado, `SOUND_SENSOR_INSTALLED = false`). Radar RCWL-0516 (GPIO 32) e CO2 do SCD40 (I2C `0x62`, mesmo barramento do BH1750) sao apenas diagnostico serial: nao entram no payload MQTT ate existir contrato aprovado no backend.
 O audio local e suportado conforme ADR-0004.
 
 ## 7. Pinagem oficial
@@ -46,9 +46,11 @@ O audio local e suportado conforme ADR-0004.
 - BH1750 SDA: GPIO 21.
 - BH1750 SCL: GPIO 22.
 - BH1750 ADDR: GND para endereco `0x23`.
+- SCD40: SDA GPIO 21 e SCL GPIO 22 compartilhados, endereco `0x62` (diagnostico serial).
 - Heartbeat LED: GPIO 2.
-- Presence OUT: GPIO 27 (Reservado para teste fisico).
-- Sound AO: GPIO 34 (Reservado para teste fisico).
+- Presence OUT: GPIO 27 (reservado; sem sensor instalado; `PRESENCE_SENSOR_INSTALLED = false`).
+- Radar OUT: GPIO 32 (RCWL-0516; diagnostico serial; validacao fisica pendente).
+- Sound AO: GPIO 34 (reservado; sem sensor instalado; `SOUND_SENSOR_INSTALLED = false`).
 - MAX98357A BCLK: GPIO 26.
 - MAX98357A LRC/WS: GPIO 25.
 - MAX98357A DIN: GPIO 33.

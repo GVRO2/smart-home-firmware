@@ -12,7 +12,10 @@ bool PubSubMqttClientAdapter::connected() {
     return client_.connected();
 }
 
-bool PubSubMqttClientAdapter::connect(const char* clientId) {
+bool PubSubMqttClientAdapter::connect(const char* clientId, const char* username, const char* password) {
+    if (username != nullptr && password != nullptr) {
+        return client_.connect(clientId, username, password);
+    }
     return client_.connect(clientId);
 }
 

@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "advisory",
+  "status": "QUALITY_GATE_EVIDENCE_ADVISORY_FINDINGS",
+  "runsChecked": 1,
+  "blockerCount": 2,
+  "warningCount": 1,
+  "infoCount": 2,
+  "runs": [
+    {
+      "runPath": "C:\\Users\\KABUM\\IdeaProjects\\home-ai-room-observer-esp32\\docs\\evidence\\runs\\20260607-firmware-known-wifi-networks-and-ip-payload",
+      "declaredStatus": "FIRMWARE_KNOWN_WIFI_AND_IP_PAYLOAD_IMPLEMENTED",
+      "scope": "firmware-wifi-selection-and-ip-payload-only",
+      "findings": [
+        {
+          "severity": "WARNING",
+          "code": "MANIFEST_MISSING_FIELD",
+          "message": "manifest.json is missing required field: 'qualityGatesSkipped'.",
+          "sourceFile": "manifest.json",
+          "recommendation": "Consider adding 'qualityGatesSkipped' to manifest.json (advisory for legacy runs)."
+        },
+        {
+          "severity": "INFO",
+          "code": "RECOMMENDED_COMMANDS_CORRECTLY_SEPARATED",
+          "message": "commands.md contains 1 recommended/not-executed block(s) and 3 executed block(s). Recommended commands are NOT counted as executed.",
+          "sourceFile": "commands.md",
+          "recommendation": ""
+        },
+        {
+          "severity": "BLOCKER",
+          "code": "HARDWARE_CLAIM_WITHOUT_PHYSICAL_E2E",
+          "message": "Evidence claims hardware/physical validation but physicalE2eExecuted=false in manifest.",
+          "sourceFile": "manifest.json",
+          "recommendation": "Set physicalE2eExecuted=true with physical evidence, OR remove the hardware validation claim."
+        },
+        {
+          "severity": "BLOCKER",
+          "code": "RUNTIME_CLAIM_WITHOUT_EXECUTION",
+          "message": "Evidence claims runtime validation but runtimeValidationExecuted=false in manifest.",
+          "sourceFile": "manifest.json",
+          "recommendation": "Execute runtime validation and document the command + exit code + result, OR remove the runtime claim."
+        },
+        {
+          "severity": "INFO",
+          "code": "NATIVE_TESTS_NOT_HARDWARE_VALIDATION",
+          "message": "Firmware code changed. Native tests validate compile-time logic only — they do NOT constitute hardware validation.",
+          "sourceFile": "manifest.json",
+          "recommendation": ""
+        }
+      ]
+    }
+  ]
+}

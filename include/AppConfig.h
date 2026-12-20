@@ -19,13 +19,23 @@ constexpr int DHT_TYPE = 22;
 constexpr int I2C_SDA_PIN = 21;
 constexpr int I2C_SCL_PIN = 22;
 constexpr uint8_t BH1750_I2C_ADDRESS = 0x23;
+constexpr uint8_t SCD40_I2C_ADDRESS = 0x62;  // SCD40 (CO2) no mesmo barramento SDA 21 / SCL 22
 
 constexpr bool AUDIO_PLAYBACK_ENABLED = true;
 constexpr int AUDIO_I2S_BCLK_PIN = 26;
 constexpr int AUDIO_I2S_LRC_PIN = 25;
 constexpr int AUDIO_I2S_DIN_PIN = 33;
+// GPIO 27 reservado para um PIR futuro (ex.: AM312). Nao ha sensor instalado:
+// com PRESENCE_SENSOR_INSTALLED = false o pino nao e lido e presenceDetected nao entra no payload.
+constexpr bool PRESENCE_SENSOR_INSTALLED = false;
 constexpr int PRESENCE_SENSOR_PIN = 27;
+constexpr int RADAR_MOTION_SENSOR_PIN = 32;  // RCWL-0516 (radar), saida digital 3.3 V, alimentar em VIN 5 V
+// GPIO 34 reservado para um sensor de som futuro (ADC1, alimentar em 3V3). Nao ha sensor instalado.
+constexpr bool SOUND_SENSOR_INSTALLED = false;
 constexpr int SOUND_SENSOR_PIN = 34;
+constexpr unsigned int DIGITAL_LINE_PROBE_SETTLE_US = 100;
+constexpr int SOUND_SAMPLE_COUNT = 100;
+constexpr unsigned int SOUND_SAMPLE_INTERVAL_US = 500;
 constexpr int AUDIO_DEFAULT_VOLUME = 60;
 constexpr int AUDIO_MAX_VOLUME = 100;
 constexpr unsigned long AUDIO_MAX_DURATION_MS = 30000;

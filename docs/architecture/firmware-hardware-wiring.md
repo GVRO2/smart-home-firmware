@@ -5,6 +5,9 @@
 - ESP32 DevKit V1.
 - DHT22/AM2302.
 - BH1750/GY-302.
+- SCD40 (CO2), mesmo barramento I2C do BH1750.
+- RCWL-0516 e MAX98357A (ver secoes abaixo).
+- GPIO 27 (PIR) e GPIO 34 (som) reservados; nenhum sensor instalado neles.
 
 ## BH1750 / GY-302
 
@@ -17,6 +20,22 @@
 | ADDR | GND |
 
 Endereco oficial: `0x23`. Se ADDR for ligado em 3V3, o endereco vira `0x5C` e o firmware deve ser alterado com docs e testes.
+
+## SCD40 (CO2) - barramento I2C compartilhado
+
+| SCD40 | ESP32 |
+|---|---|
+| VDD | 3V3 |
+| GND | GND |
+| SDA | GPIO 21 (junto com BH1750) |
+| SCL | GPIO 22 (junto com BH1750) |
+
+Endereco fixo: `0x62`. O SCD40 e o BH1750 ficam em paralelo no mesmo SDA/SCL;
+os resistores de pull-up dos dois modulos ficam em paralelo, o que e aceitavel
+a 100 kHz. O SCD40 tem picos de corrente de ~200 mA durante a medicao: usar
+fios curtos e GND comum. No boot o firmware lista os enderecos que respondem
+(`[I2C] scan ... devices=0x23,0x62`) e imprime `[SCD40]` a cada ciclo apenas
+como diagnostico (ADR-0005): CO2 ainda nao faz parte do contrato MQTT.
 
 ## DHT22 / AM2302
 
@@ -50,7 +69,19 @@ Com um unico MAX98357A, usar um alto-falante. Para dois alto-falantes, preferir 
 | Sensor | ESP32 |
 |---|---|
 | Presence OUT | GPIO 27 |
+| Radar OUT | GPIO 32 |
 | Sound AO | GPIO 34 |
+
+| Componente | Modulo | Alimentacao | Observacao |
+|---|---|---|---|
+| Presence OUT | Nenhum (reservado) | - | Sem sensor instalado. `PRESENCE_SENSOR_INSTALLED = false`: o GPIO 27 nao e lido e `presenceDetected` nao e publicado. |
+| Radar OUT | RCWL-0516 | VIN 5 V | O pino `3V3` do modulo e saida do regulador dele; nao alimentar por ali. OUT 3.3 V direto no GPIO 32. Manter afastado da antena Wi-Fi do ESP32. |
+| Sound AO | Nenhum (reservado) | 3V3 quando instalado | Sem sensor instalado (`SOUND_SENSOR_INSTALLED = false`). Se um for instalado: nunca alimentar em 5 V, AO acima de 3.3 V danifica o GPIO 34 (ADC1, somente entrada, sem pull interno). |
+
+Deteccao de linha solta (ADR-0005): GPIO 32 (e o GPIO 27, se um PIR for instalado) e lido com pull-up e
+depois pull-down internos. Se o nivel acompanha o resistor, a linha esta solta e
+a leitura e descartada (`line_floating`). O GPIO 34 nao tem pull interno, entao
+um sensor de som futuro ficaria como diagnostico serial com `connection=unverified`.
 
 Regras eletricas:
 

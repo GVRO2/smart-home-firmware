@@ -49,10 +49,25 @@ entre DATA e VCC. Modulos prontos geralmente ja trazem pull-up integrado.
 
 Nao deixe ADDR solto. O firmware usa `0x23` por padrao.
 
+### Movimento, som e audio (ADR-0005)
+
+| GPIO | Componente | Alimentacao | Uso no firmware |
+|---|---|---|---|
+| GPIO 27 | Reservado (sem sensor) | - | `PRESENCE_SENSOR_INSTALLED = false`: pino nao lido, `presenceDetected` fora do payload |
+| GPIO 32 | RCWL-0516 (radar) | VIN 5 V | Diagnostico serial `[RADAR]`, fora do payload |
+| GPIO 34 | Reservado (sem sensor) | - | `SOUND_SENSOR_INSTALLED = false`: pino nao amostrado |
+| GPIO 21 / 22 | SCD40 (CO2, I2C `0x62`) | 3V3 | Mesmo barramento do BH1750; diagnostico serial `[SCD40]`, fora do payload |
+| GPIO 25 / 26 / 33 | MAX98357A LRC / BCLK / DIN | VIN 5 V | Audio sob comando MQTT (ADR-0004) |
+
+GPIO 32 e testado com pull-up e pull-down internos a cada ciclo (GPIO 27 tambem, se um PIR for instalado).
+Linha solta aparece como `status=invalid reason=line_floating` e nao e publicada.
+
 ## Configuracao
 
 1. Copie `include/Secrets.h.example` para `include/Secrets.h`.
 2. Preencha SSID, senha Wi-Fi, host MQTT e porta MQTT no arquivo local.
+   Se o broker exigir autenticacao, preencha tambem `MQTT_USERNAME_VALUE`
+   (o `DEVICE_EXTERNAL_ID`) e `MQTT_PASSWORD_VALUE` (ADR-0006).
 3. Mantenha `include/Secrets.h` fora do Git; ele ja esta no `.gitignore`.
 
 Configuracoes versionadas ficam em `include/AppConfig.h`:
@@ -114,7 +129,7 @@ pio run --target upload
 pio device monitor
 ```
 
-O projeto usa `COM5` em `platformio.ini`. Ajuste `upload_port` e `monitor_port`
+O projeto usa `COM3` em `platformio.ini` (ESP32 DevKit V1 com USB CH9102). Ajuste `upload_port` e `monitor_port`
 se o ESP32 aparecer em outra porta.
 
 ## Testes

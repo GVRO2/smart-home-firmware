@@ -1,0 +1,29 @@
+{
+  "runId": "good-passed-run",
+  "status": "PASSED",
+  "scope": "firmware-test-only",
+  "productCodeChanged": true,
+  "backendCodeChanged": false,
+  "firmwareCodeChanged": true,
+  "runtimeValidationExecuted": false,
+  "physicalE2eExecuted": false,
+  "hardwareValidationExecuted": false,
+  "qualityGatesSkipped": false,
+  "testResults": {
+    "totalTests": 42,
+    "passedTests": 42,
+    "failedTests": 0,
+    "duration": "00:00:10.000",
+    "environment": "native"
+  },
+  "nonClaims": [
+    "physical-e2e-not-run",
+    "hardware-validation-not-claimed",
+    "runtime-validation-not-run"
+  ],
+  "filesModified": [
+    "src/SomeFeature.cpp",
+    "include/SomeFeature.h",
+    "test/test_native/test_some_feature.cpp"
+  ]
+}

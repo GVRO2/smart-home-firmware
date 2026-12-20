@@ -1,0 +1,14 @@
+?? docs/audit/tmp/quality-gate-evidence-changed-only-20260607.json
+?? docs/audit/tmp/quality-gate-evidence-device-network-address-20260607.json
+?? docs/evidence/runs/20260607-quality-gate-evidence-enforcement/
+?? docs/governance/gate-registry.yaml
+?? scripts/quality/__pycache__/
+?? scripts/quality/check_quality_gate_evidence.py
+?? scripts/quality/test_check_quality_gate_evidence.py
+?? tests/
+
+All changes are new untracked files. No existing tracked files were modified.
+git diff --check: passed (exit code 0, no whitespace errors)
+git status --short: exit code 0
+
+Captured: 2026-06-08T14:42 (local) / 2026-06-08T17:42Z (UTC)

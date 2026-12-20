@@ -12,10 +12,22 @@
 #include "I2sAudioOutputDriver.h"
 #include "KnownWifiNetworkProvider.h"
 #include "MqttMessageBuilder.h"
+#include "MqttCredentials.h"
 #include "MqttPublisher.h"
 #include "NetworkAddressProvider.h"
 #include "PubSubMqttClientAdapter.h"
+#include "Co2Reading.h"
+#include "Scd40Co2Sensor.h"
 #include "Secrets.h"
+// Optional MQTT credentials (ADR-0006). A Secrets.h without them keeps the
+// anonymous connection, so older local files still build.
+#ifndef MQTT_USERNAME_VALUE
+#define MQTT_USERNAME_VALUE ""
+#endif
+#ifndef MQTT_PASSWORD_VALUE
+#define MQTT_PASSWORD_VALUE ""
+#endif
+#include "SoundLevelStats.h"
 #include "TimeProvider.h"
 #include "WiFiConnection.h"
 #include <ArduinoJson.h>
@@ -29,6 +41,10 @@ TimeProvider timeProvider;
 DhtEnvironmentSensor environmentSensor(DHT_PIN);
 Bh1750LightSensor lightSensor(BH1750_I2C_ADDRESS, I2C_SDA_PIN, I2C_SCL_PIN);
 GpioPresenceSensor presenceSensor(PRESENCE_SENSOR_PIN);
+// RCWL-0516: somente diagnostico serial; nao entra no payload MQTT ate existir contrato no backend.
+GpioPresenceSensor radarSensor(RADAR_MOTION_SENSOR_PIN);
+// SCD40: CO2 publicado como co2Ppm quando a leitura e valida (smart-home ADR-019).
+Scd40Co2Sensor co2Sensor(SCD40_I2C_ADDRESS, Wire);
 PubSubMqttClientAdapter mqttClient(MQTT_HOST_VALUE, MQTT_PORT_VALUE);
 MqttPublisher mqttPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL_ID, MQTT_HOST_VALUE, MQTT_PORT_VALUE);
 AudioCommandParser audioCommandParser;
@@ -77,6 +93,8 @@ void logBootConfig() {
     Serial.println(MQTT_HOST_VALUE);
     Serial.print("[CONFIG] mqttPort=");
     Serial.println(MQTT_PORT_VALUE);
+    Serial.print("[CONFIG] mqttAuth=");
+    Serial.println(hasMqttCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE) ? "password" : "anonymous");
     Serial.print("[CONFIG] mqttPacketBufferSize=");
     Serial.println(MQTT_PACKET_BUFFER_SIZE);
     Serial.print("[CONFIG] mqttTopic=");
@@ -102,6 +120,80 @@ void logBootConfig() {
     Serial.print(AUDIO_I2S_LRC_PIN);
     Serial.print(" din=");
     Serial.println(AUDIO_I2S_DIN_PIN);
+    Serial.print("[CONFIG] presencePin=");
+    Serial.print(PRESENCE_SENSOR_PIN);
+    Serial.print(PRESENCE_SENSOR_INSTALLED ? " presenceInstalled=true" : " presenceInstalled=false");
+    Serial.print(" radarPin=");
+    Serial.print(RADAR_MOTION_SENSOR_PIN);
+    Serial.print(" soundPin=");
+    Serial.print(SOUND_SENSOR_PIN);
+    Serial.println(SOUND_SENSOR_INSTALLED ? " soundInstalled=true" : " soundInstalled=false");
+}
+
+void logI2cBusScan() {
+    int found = 0;
+    Serial.print("[I2C] scan sda=");
+    Serial.print(I2C_SDA_PIN);
+    Serial.print(" scl=");
+    Serial.print(I2C_SCL_PIN);
+    Serial.print(" devices=");
+    for (uint8_t address = 0x08; address < 0x78; ++address) {
+        Wire.beginTransmission(address);
+        if (Wire.endTransmission() == 0) {
+            if (found > 0) {
+                Serial.print(",");
+            }
+            printHexAddress(address);
+            found++;
+        }
+    }
+    if (found == 0) {
+        Serial.print("none");
+    }
+    Serial.print(" count=");
+    Serial.println(found);
+}
+
+void logCo2Measurement(const Scd4xMeasurement& measurement) {
+    Serial.print("[SCD40] diagnostic_only=true address=");
+    printHexAddress(SCD40_I2C_ADDRESS);
+    Serial.print(" restarts=");
+    Serial.print(co2Sensor.restartCount());
+    if (measurement.isValid) {
+        Serial.print(" status=valid co2Ppm=");
+        Serial.print(measurement.co2Ppm);
+        Serial.print(" temperatureCelsius=");
+        Serial.print(measurement.temperatureCelsius, 2);
+        Serial.print(" humidityPercentage=");
+        Serial.println(measurement.humidityPercentage, 2);
+    } else {
+        Serial.print(" status=invalid reason=");
+        Serial.println(measurement.reason);
+    }
+}
+
+SoundLevelStats sampleSoundLevel() {
+    uint16_t samples[SOUND_SAMPLE_COUNT];
+    for (int i = 0; i < SOUND_SAMPLE_COUNT; ++i) {
+        samples[i] = static_cast<uint16_t>(analogRead(SOUND_SENSOR_PIN));
+        delayMicroseconds(SOUND_SAMPLE_INTERVAL_US);
+    }
+    return computeSoundLevelStats(samples, SOUND_SAMPLE_COUNT);
+}
+
+void logDigitalMotionLine(const char* tag, const char* valueName, const PresenceReading& reading, DigitalLineState state) {
+    Serial.print(tag);
+    if (reading.isValid) {
+        Serial.print(" status=valid line=");
+        Serial.print(digitalLineStateToString(state));
+        Serial.print(" ");
+        Serial.print(valueName);
+        Serial.print("=");
+        Serial.println(reading.presenceDetected ? "true" : "false");
+    } else {
+        Serial.print(" status=invalid reason=line_");
+        Serial.println(digitalLineStateToString(state));
+    }
 }
 
 void logWifiStatus() {
@@ -125,7 +217,13 @@ void logTimeStatus(bool ntpSynced, const String& measuredAt) {
     Serial.println(measuredAt.length() > 0 ? measuredAt : "(unavailable)");
 }
 
-void logEnvironmentReading(const EnvironmentReading& reading, const String& measuredAt) {
+void logEnvironmentReading(
+    const EnvironmentReading& reading,
+    const String& measuredAt,
+    const PresenceReading& radarReading,
+    const SoundLevelStats& soundStats,
+    const Scd4xMeasurement& co2Measurement
+) {
     Serial.println("[ENV] Ciclo de leitura iniciado");
     Serial.print("[ENV] deviceId=");
     Serial.print(DEVICE_EXTERNAL_ID);
@@ -174,12 +272,32 @@ void logEnvironmentReading(const EnvironmentReading& reading, const String& meas
         Serial.println();
     }
 
-    Serial.print("[PRESENCE] status=");
-    if (reading.hasPresence) {
-        Serial.print("valid presenceDetected=");
-        Serial.println(reading.presenceDetected ? "true" : "false");
+    logCo2Measurement(co2Measurement);
+
+    PresenceReading presenceReading;
+    presenceReading.isValid = reading.hasPresence;
+    presenceReading.presenceDetected = reading.presenceDetected;
+    if (PRESENCE_SENSOR_INSTALLED) {
+        logDigitalMotionLine("[PRESENCE]", "presenceDetected", presenceReading, presenceSensor.lastLineState());
     } else {
-        Serial.println("invalid reason=not_initialized");
+        Serial.println("[PRESENCE] status=disabled reason=sensor_not_installed");
+    }
+    logDigitalMotionLine("[RADAR] diagnostic_only=true", "motionDetected", radarReading, radarSensor.lastLineState());
+
+    if (!SOUND_SENSOR_INSTALLED) {
+        Serial.println("[SOUND] status=disabled reason=sensor_not_installed");
+    } else if (soundStats.isValid) {
+        Serial.print("[SOUND] diagnostic_only=true connection=unverified");
+        Serial.print(" rawMin=");
+        Serial.print(soundStats.rawMin);
+        Serial.print(" rawMax=");
+        Serial.print(soundStats.rawMax);
+        Serial.print(" rawAvg=");
+        Serial.print(soundStats.rawAverage);
+        Serial.print(" peakToPeak=");
+        Serial.println(soundStats.peakToPeak);
+    } else {
+        Serial.println("[SOUND] status=invalid reason=no_samples");
     }
 
     if (!reading.hasAnyValidValue()) {
@@ -301,13 +419,42 @@ void setup() {
     lightSensor.begin();
     Serial.print("[SENSOR] bh1750_init=");
     Serial.println(lightSensor.isReady() ? "success" : "failed");
-    presenceSensor.begin();
-    Serial.println("[SENSOR] presence_ready=true");
+    // Wire ja foi iniciado pelo BH1750 nos pinos SDA/SCL compartilhados.
+    logI2cBusScan();
+    co2Sensor.begin();
+    Serial.print("[SENSOR] scd40_init=");
+    Serial.print(co2Sensor.isReady() ? "success" : "failed");
+    Serial.print(" reason=");
+    Serial.print(co2Sensor.initReason());
+    if (co2Sensor.hasSerialNumber()) {
+        char serialText[17];
+        snprintf(serialText, sizeof(serialText), "%012llX", static_cast<unsigned long long>(co2Sensor.serialNumber()));
+        Serial.print(" serial=0x");
+        Serial.println(serialText);
+    } else {
+        Serial.println(" serial=unavailable");
+    }
+    if (PRESENCE_SENSOR_INSTALLED) {
+        presenceSensor.begin();
+        Serial.println("[SENSOR] presence_ready=true probe=pull_up_pull_down");
+    } else {
+        Serial.println("[SENSOR] presence_ready=false reason=sensor_not_installed");
+    }
+    radarSensor.begin();
+    Serial.println("[SENSOR] radar_ready=true probe=pull_up_pull_down diagnostic_only=true");
+    if (SOUND_SENSOR_INSTALLED) {
+        analogReadResolution(12);
+        analogSetPinAttenuation(SOUND_SENSOR_PIN, ADC_11db);
+        Serial.println("[SENSOR] sound_ready=true adc=12bit attenuation=11db diagnostic_only=true");
+    } else {
+        Serial.println("[SENSOR] sound_ready=false reason=sensor_not_installed");
+    }
     bool audioReady = audioPlaybackService.begin();
     Serial.print("[AUDIO] service_init=");
     Serial.print(audioReady ? "ready" : "disabled");
     Serial.println(" i2s_init=lazy");
     mqttClient.setCallback(handleMqttMessage);
+    mqttPublisher.setCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE);
     mqttPublisher.setAudioCommandTopic(audioCommandTopic.c_str());
 }
 
@@ -344,10 +491,16 @@ void loop() {
 
     EnvironmentReading reading = environmentSensor.read();
     lightSensor.readInto(reading);
-    presenceSensor.readInto(reading);
+    if (PRESENCE_SENSOR_INSTALLED) {
+        presenceSensor.readInto(reading);
+    }
+    PresenceReading radarReading = radarSensor.read();
+    SoundLevelStats soundStats = SOUND_SENSOR_INSTALLED ? sampleSoundLevel() : computeSoundLevelStats(nullptr, 0);
+    Scd4xMeasurement co2Measurement = co2Sensor.read();
+    applyCo2Measurement(reading, co2Measurement);
     String measuredAt = timeProvider.nowIsoUtc();
 
-    logEnvironmentReading(reading, measuredAt);
+    logEnvironmentReading(reading, measuredAt, radarReading, soundStats, co2Measurement);
     bool published = mqttPublisher.publishEnvironment(reading, std::string(measuredAt.c_str()));
     if (published) {
         beginStatusBlink(4);

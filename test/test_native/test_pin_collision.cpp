@@ -36,6 +36,7 @@ void shouldBeCollisionFreeAndSafe() {
         AUDIO_I2S_LRC_PIN,
         AUDIO_I2S_DIN_PIN,
         PRESENCE_SENSOR_PIN,
+        RADAR_MOTION_SENSOR_PIN,
         SOUND_SENSOR_PIN
     };
     int n = sizeof(pins) / sizeof(pins[0]);
