@@ -12,12 +12,21 @@
 #include "I2sAudioOutputDriver.h"
 #include "KnownWifiNetworkProvider.h"
 #include "MqttMessageBuilder.h"
+#include "MqttCredentials.h"
 #include "MqttPublisher.h"
 #include "NetworkAddressProvider.h"
 #include "PubSubMqttClientAdapter.h"
 #include "Co2Reading.h"
 #include "Scd40Co2Sensor.h"
 #include "Secrets.h"
+// Optional MQTT credentials (ADR-0006). A Secrets.h without them keeps the
+// anonymous connection, so older local files still build.
+#ifndef MQTT_USERNAME_VALUE
+#define MQTT_USERNAME_VALUE ""
+#endif
+#ifndef MQTT_PASSWORD_VALUE
+#define MQTT_PASSWORD_VALUE ""
+#endif
 #include "SoundLevelStats.h"
 #include "TimeProvider.h"
 #include "WiFiConnection.h"
@@ -84,6 +93,8 @@ void logBootConfig() {
     Serial.println(MQTT_HOST_VALUE);
     Serial.print("[CONFIG] mqttPort=");
     Serial.println(MQTT_PORT_VALUE);
+    Serial.print("[CONFIG] mqttAuth=");
+    Serial.println(hasMqttCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE) ? "password" : "anonymous");
     Serial.print("[CONFIG] mqttPacketBufferSize=");
     Serial.println(MQTT_PACKET_BUFFER_SIZE);
     Serial.print("[CONFIG] mqttTopic=");
@@ -443,6 +454,7 @@ void setup() {
     Serial.print(audioReady ? "ready" : "disabled");
     Serial.println(" i2s_init=lazy");
     mqttClient.setCallback(handleMqttMessage);
+    mqttPublisher.setCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE);
     mqttPublisher.setAudioCommandTopic(audioCommandTopic.c_str());
 }
 

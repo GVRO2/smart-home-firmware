@@ -11,7 +11,7 @@ public:
     PubSubMqttClientAdapter(const char* host, int port);
 
     bool connected() override;
-    bool connect(const char* clientId) override;
+    bool connect(const char* clientId, const char* username, const char* password) override;
     bool publish(const char* topic, const char* payload) override;
     bool subscribe(const char* topic) override;
     void setCallback(MqttMessageCallback callback) override;

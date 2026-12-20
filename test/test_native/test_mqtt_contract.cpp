@@ -10,6 +10,7 @@
 #include "AudioStatusPublisher.h"
 #include "EnvironmentReading.h"
 #include "IMqttClient.h"
+#include "MqttCredentials.h"
 #include "mocks/MockAudioOutputDriver.h"
 #include "MqttMessageBuilder.h"
 #include "MqttPublisher.h"
@@ -33,6 +34,9 @@ public:
     int subscribeCalls = 0;
     int loopCalls = 0;
     std::string lastClientId;
+    bool lastConnectHadCredentials = false;
+    std::string lastUsername;
+    std::string lastPassword;
     std::string lastTopic;
     std::string lastPayload;
     std::string lastSubscription;
@@ -41,9 +45,12 @@ public:
         return connectedValue;
     }
 
-    bool connect(const char* clientId) override {
+    bool connect(const char* clientId, const char* username, const char* password) override {
         ++connectCalls;
         lastClientId = clientId;
+        lastConnectHadCredentials = username != nullptr && password != nullptr;
+        lastUsername = username != nullptr ? username : "";
+        lastPassword = password != nullptr ? password : "";
         connectedValue = connectResult;
         return connectResult;
     }
@@ -441,6 +448,47 @@ void shouldSubscribeAudioCommandTopicAfterMqttConnect() {
 
     TEST_ASSERT_EQUAL(1, client.subscribeCalls);
     TEST_ASSERT_EQUAL_STRING("home/bedroom/esp32-bedroom-01/audio/command", client.lastSubscription.c_str());
+}
+
+void shouldConnectAnonymouslyWhenNoMqttCredentialsAreConfigured() {
+    FakeMqttClient client;
+    MqttPublisher publisher(client, "bedroom", "esp32-bedroom-01", "192.168.1.200", 1883);
+
+    publisher.connect();
+
+    TEST_ASSERT_EQUAL(1, client.connectCalls);
+    TEST_ASSERT_EQUAL_STRING("esp32-bedroom-01", client.lastClientId.c_str());
+    TEST_ASSERT_FALSE(client.lastConnectHadCredentials);
+}
+
+void shouldConnectWithConfiguredMqttCredentials() {
+    FakeMqttClient client;
+    MqttPublisher publisher(client, "bedroom", "esp32-bedroom-01", "192.168.1.200", 1883);
+
+    publisher.setCredentials("esp32-bedroom-01", "fake-value-for-native-test");
+    publisher.connect();
+
+    TEST_ASSERT_TRUE(client.lastConnectHadCredentials);
+    TEST_ASSERT_EQUAL_STRING("esp32-bedroom-01", client.lastUsername.c_str());
+    TEST_ASSERT_EQUAL_STRING("fake-value-for-native-test", client.lastPassword.c_str());
+}
+
+void shouldTreatIncompleteMqttCredentialsAsAnonymous() {
+    FakeMqttClient client;
+    MqttPublisher publisher(client, "bedroom", "esp32-bedroom-01", "192.168.1.200", 1883);
+
+    publisher.setCredentials("esp32-bedroom-01", "");
+    publisher.connect();
+
+    TEST_ASSERT_FALSE(client.lastConnectHadCredentials);
+}
+
+void shouldRecognizeOnlyCompleteMqttCredentials() {
+    TEST_ASSERT_TRUE(hasMqttCredentials("esp32-bedroom-01", "x"));
+    TEST_ASSERT_FALSE(hasMqttCredentials("", "x"));
+    TEST_ASSERT_FALSE(hasMqttCredentials("esp32-bedroom-01", ""));
+    TEST_ASSERT_FALSE(hasMqttCredentials(nullptr, "x"));
+    TEST_ASSERT_FALSE(hasMqttCredentials("esp32-bedroom-01", nullptr));
 }
 
 void shouldParseValidPlayAudioUrlCommand() {
@@ -1174,5 +1222,9 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldTreatCo2AsValidSensorValue);
     RUN_TEST(shouldApplyOnlyValidScd4xMeasurementToReading);
     RUN_TEST(shouldRejectCo2AboveBackendContractRange);
+    RUN_TEST(shouldConnectAnonymouslyWhenNoMqttCredentialsAreConfigured);
+    RUN_TEST(shouldConnectWithConfiguredMqttCredentials);
+    RUN_TEST(shouldTreatIncompleteMqttCredentialsAsAnonymous);
+    RUN_TEST(shouldRecognizeOnlyCompleteMqttCredentials);
     return UNITY_END();
 }
