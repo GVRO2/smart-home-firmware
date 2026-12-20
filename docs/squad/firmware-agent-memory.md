@@ -19,6 +19,9 @@ Nao ha sensor de presenca instalado (`PRESENCE_SENSOR_INSTALLED = false`): `pres
 - BH1750 address: `0x23`.
 - SCD40 address: `0x62` (mesmo SDA/SCL do BH1750; diagnostico serial).
 - LED heartbeat: GPIO 2.
+- LED vermelho: GPIO 18 (falhas reais; padroes centralizados em LedPattern/IndicatorState).
+- LED verde: GPIO 19 (estado operacional; boot/wifi/mqtt/audio).
+- OLED SSD1315 (NFP1315-157B): I2C `0x3C`/`0x3D` no barramento compartilhado; DisplayManager opcional com dirty-check para proteger o barramento.
 - Presence OUT: GPIO 27 (reservado; sem sensor instalado).
 - Radar OUT: GPIO 32.
 - Sound AO: GPIO 34 (reservado; sem sensor instalado).

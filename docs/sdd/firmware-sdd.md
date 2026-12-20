@@ -48,6 +48,9 @@ O audio local e suportado conforme ADR-0004.
 - BH1750 ADDR: GND para endereco `0x23`.
 - SCD40: SDA GPIO 21 e SCL GPIO 22 compartilhados, endereco `0x62` (diagnostico serial).
 - Heartbeat LED: GPIO 2.
+- LED vermelho: GPIO 18 (indicador de falhas reais; resistor em serie; nivel HIGH).
+- LED verde: GPIO 19 (indicador operacional; resistor em serie; nivel HIGH).
+- OLED NFP1315-157B: SDA GPIO 21 e SCL GPIO 22 compartilhados com BH1750 e SCD40, endereco `0x3C` (alternativo `0x3D`), controlador SSD1315 (driver U8g2 nativo; fallback SH1106 via `OLED_CONTROLLER_SH1106`). Display opcional: ausencia nao interrompe coleta.
 - Presence OUT: GPIO 27 (reservado; sem sensor instalado; `PRESENCE_SENSOR_INSTALLED = false`).
 - Radar OUT: GPIO 32 (RCWL-0516; diagnostico serial; validacao fisica pendente).
 - Sound AO: GPIO 34 (reservado; sem sensor instalado; `SOUND_SENSOR_INSTALLED = false`).

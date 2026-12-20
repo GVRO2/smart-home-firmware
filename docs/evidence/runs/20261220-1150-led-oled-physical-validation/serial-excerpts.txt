@@ -1,0 +1,6 @@
+11:22:47 [I2C] scan sda=21 scl=22 devices=0x23,0x3C,0x62 count=3
+11:50:25 [BOOT] boot_completed
+12:02:50 [SCD40] diagnostic_only=true address=0x62 restarts=11 status=valid co2Ppm=871 temperatureCelsius=26.88 humidityPercentage=66.25
+12:02:55 [SCD40] diagnostic_only=true address=0x62 restarts=11 status=valid co2Ppm=871 temperatureCelsius=26.90 humidityPercentage=66.26
+12:03:00 [SCD40] diagnostic_only=true address=0x62 restarts=11 status=valid co2Ppm=869 temperatureCelsius=26.89 humidityPercentage=66.18
+12:03:05 [SCD40] diagnostic_only=true address=0x62 restarts=11 status=valid co2Ppm=867 temperatureCelsius=26.89 humidityPercentage=66.16

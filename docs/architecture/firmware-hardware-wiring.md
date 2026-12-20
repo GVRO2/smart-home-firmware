@@ -37,6 +37,35 @@ fios curtos e GND comum. No boot o firmware lista os enderecos que respondem
 (`[I2C] scan ... devices=0x23,0x62`) e imprime `[SCD40]` a cada ciclo apenas
 como diagnostico (ADR-0005): CO2 ainda nao faz parte do contrato MQTT.
 
+## LEDs indicadores externos
+
+| LED | ESP32 |
+|---|---|
+| LED vermelho (anodo via resistor) | GPIO 18 |
+| LED verde (anodo via resistor) | GPIO 19 |
+| catodo de ambos | GND |
+
+Polaridade convencional, acionamento em nivel HIGH, resistor em serie em cada
+LED. Funcoes provisionais: o verde indica estado operacional (boot, conectividade,
+audio) e o vermelho indica falhas reais (sensores, conectividade, critica).
+GPIOs 18/19 sao pinos seguros de saida, sem funcao de strapping.
+
+## Display OLED (NFP1315-157B, controlador SSD1315)
+
+| OLED | ESP32 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SDA | GPIO 21 (mesmo barramento BH1750 + SCD40) |
+| SCL | GPIO 22 (mesmo barramento BH1750 + SCD40) |
+
+Endereco esperado `0x3C` (alternativo `0x3D`, o firmware procura os dois).
+O painel NFP1315 usa controlador SSD1315 (compativel com comandos SSD1306;
+U8g2 tem driver nativo). Se a validacao fisica mostrar colunas deslocadas,
+o painel e SH1106: ajustar `OLED_CONTROLLER_SH1106` em AppConfig.h.
+Barramento compartilhado com BH1750 (`0x23`) e SCD40 (`0x62`) a 100 kHz;
+o display e opcional — ausencia ou falha dele nao interrompe a coleta ambiental.
+
 ## DHT22 / AM2302
 
 | DHT22/AM2302 | ESP32 |
