@@ -66,6 +66,8 @@ Linha solta aparece como `status=invalid reason=line_floating` e nao e publicada
 
 1. Copie `include/Secrets.h.example` para `include/Secrets.h`.
 2. Preencha SSID, senha Wi-Fi, host MQTT e porta MQTT no arquivo local.
+   Se o broker exigir autenticacao, preencha tambem `MQTT_USERNAME_VALUE`
+   (o `DEVICE_EXTERNAL_ID`) e `MQTT_PASSWORD_VALUE` (ADR-0006).
 3. Mantenha `include/Secrets.h` fora do Git; ele ja esta no `.gitignore`.
 
 Configuracoes versionadas ficam em `include/AppConfig.h`:
