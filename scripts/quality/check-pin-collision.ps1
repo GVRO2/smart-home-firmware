@@ -29,8 +29,10 @@ $HEARTBEAT_LED_PIN = Get-Pin "HEARTBEAT_LED_PIN"
 $PRESENCE_SENSOR_PIN = Get-Pin "PRESENCE_SENSOR_PIN"
 $RADAR_MOTION_SENSOR_PIN = Get-Pin "RADAR_MOTION_SENSOR_PIN"
 $SOUND_SENSOR_PIN = Get-Pin "SOUND_SENSOR_PIN"
+$RED_LED_PIN = Get-Pin "RED_LED_PIN"
+$GREEN_LED_PIN = Get-Pin "GREEN_LED_PIN"
 
-if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or $null -eq $AUDIO_I2S_BCLK_PIN -or $null -eq $AUDIO_I2S_LRC_PIN -or $null -eq $AUDIO_I2S_DIN_PIN -or $null -eq $HEARTBEAT_LED_PIN -or $null -eq $PRESENCE_SENSOR_PIN -or $null -eq $RADAR_MOTION_SENSOR_PIN -or $null -eq $SOUND_SENSOR_PIN) {
+if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or $null -eq $AUDIO_I2S_BCLK_PIN -or $null -eq $AUDIO_I2S_LRC_PIN -or $null -eq $AUDIO_I2S_DIN_PIN -or $null -eq $HEARTBEAT_LED_PIN -or $null -eq $PRESENCE_SENSOR_PIN -or $null -eq $RADAR_MOTION_SENSOR_PIN -or $null -eq $SOUND_SENSOR_PIN -or $null -eq $RED_LED_PIN -or $null -eq $GREEN_LED_PIN) {
     $failures.Add("Could not parse all pin configurations in AppConfig.h")
 } else {
     # Check collisions
@@ -46,7 +48,7 @@ if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or
         $failures.Add("AUDIO_I2S_LRC_PIN is equal to a sensor pin ($AUDIO_I2S_LRC_PIN)")
     }
 
-    $outputPins = @($HEARTBEAT_LED_PIN, $AUDIO_I2S_BCLK_PIN, $AUDIO_I2S_LRC_PIN, $AUDIO_I2S_DIN_PIN)
+    $outputPins = @($HEARTBEAT_LED_PIN, $AUDIO_I2S_BCLK_PIN, $AUDIO_I2S_LRC_PIN, $AUDIO_I2S_DIN_PIN, $RED_LED_PIN, $GREEN_LED_PIN)
     if ($outputPins -contains 34) {
         $failures.Add("Output pin uses GPIO34 (which is input-only)")
     }
@@ -63,6 +65,8 @@ if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or
         "PRESENCE_SENSOR_PIN" = $PRESENCE_SENSOR_PIN
         "RADAR_MOTION_SENSOR_PIN" = $RADAR_MOTION_SENSOR_PIN
         "SOUND_SENSOR_PIN" = $SOUND_SENSOR_PIN
+        "RED_LED_PIN" = $RED_LED_PIN
+        "GREEN_LED_PIN" = $GREEN_LED_PIN
     }
 
     $grouped = $allPins.Keys | Group-Object { $allPins[$_] }

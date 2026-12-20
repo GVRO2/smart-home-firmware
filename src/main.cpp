@@ -27,7 +27,12 @@
 #ifndef MQTT_PASSWORD_VALUE
 #define MQTT_PASSWORD_VALUE ""
 #endif
+#include "DisplayManager.h"
+#include "IndicatorState.h"
+#include "NodeStatus.h"
+#include "ScreenContent.h"
 #include "SoundLevelStats.h"
+#include "StatusIndicators.h"
 #include "TimeProvider.h"
 #include "WiFiConnection.h"
 #include <ArduinoJson.h>
@@ -53,6 +58,17 @@ AudioStatusPublisher audioStatusPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL
 AudioPlaybackQueue audioPlaybackQueue;
 AudioPlaybackService audioPlaybackService(audioOutputDriver, audioStatusPublisher, audioPlaybackQueue);
 std::string audioCommandTopic = buildAudioCommandTopic(ROOM_SLUG, DEVICE_EXTERNAL_ID);
+StatusIndicators statusIndicators(RED_LED_PIN, GREEN_LED_PIN);
+DisplayManager displayManager(OLED_I2C_ADDRESS, OLED_I2C_ADDRESS_ALT, OLED_CONTROLLER_SH1106, OLED_CONTRAST);
+NodeStatus nodeStatus;
+bool audioServiceReadyAtBoot = false;
+bool bootCompleted = false;
+bool firstMqttConnectionSeen = false;
+unsigned long lastConnectivityHealthyAt = 0;
+unsigned long lastRadarMotionAt = 0;
+int consecutiveDhtFailures = 0;
+int consecutiveLightFailures = 0;
+int consecutiveCo2Failures = 0;
 
 unsigned long lastPublishAt = 0;
 unsigned long lastHeartbeatAt = 0;
@@ -353,6 +369,37 @@ void processHeartbeat(unsigned long now) {
     setHeartbeatLed(!heartbeatLedState);
 }
 
+
+constexpr unsigned long BOOT_COMPLETION_TIMEOUT_MS = 30000;
+constexpr int SENSOR_FAULT_CONSECUTIVE_FAILURES = 3;
+
+void updateDerivedFaults(unsigned long now, bool wifiConnected, bool mqttConnected) {
+    if (!bootCompleted) {
+        nodeStatus.sensorFault = false;
+        nodeStatus.connectivityFaultProlonged = false;
+        nodeStatus.criticalFault = false;
+        return;
+    }
+
+    const bool dhtFault = consecutiveDhtFailures >= SENSOR_FAULT_CONSECUTIVE_FAILURES;
+    const bool lightFault = consecutiveLightFailures >= SENSOR_FAULT_CONSECUTIVE_FAILURES;
+    const bool co2Fault = consecutiveCo2Failures >= SENSOR_FAULT_CONSECUTIVE_FAILURES;
+    nodeStatus.dhtOk = !dhtFault;
+    nodeStatus.lightSensorOk = !lightFault;
+    nodeStatus.co2SensorOk = !co2Fault;
+    nodeStatus.sensorFault = dhtFault || lightFault || co2Fault;
+    // Critical fault: every environmental sensing path failing at once.
+    nodeStatus.criticalFault = dhtFault && lightFault && co2Fault;
+
+    if (wifiConnected && mqttConnected) {
+        lastConnectivityHealthyAt = now;
+        nodeStatus.connectivityFaultProlonged = false;
+    } else {
+        nodeStatus.connectivityFaultProlonged =
+            lastConnectivityHealthyAt > 0 && (now - lastConnectivityHealthyAt) >= CONNECTIVITY_PROLONGED_FAULT_MS;
+    }
+}
+
 std::string payloadToString(uint8_t* payload, unsigned int length) {
     std::string value;
     value.reserve(length);
@@ -414,13 +461,31 @@ void setup() {
     logBootConfig();
     beginStatusBlink(1);
 
+    statusIndicators.begin();
+    displayManager.configureTiming(DISPLAY_FACE_MS, DISPLAY_ENVIRONMENT_MS, DISPLAY_DIAGNOSTICS_MS, DISPLAY_ALERT_MS, DISPLAY_ANIMATION_FRAME_MS);
+
     environmentSensor.begin();
     Serial.println("[SENSOR] dht_ready=true");
+    displayManager.noteBootStep("dht22 iniciado");
     lightSensor.begin();
     Serial.print("[SENSOR] bh1750_init=");
     Serial.println(lightSensor.isReady() ? "success" : "failed");
     // Wire ja foi iniciado pelo BH1750 nos pinos SDA/SCL compartilhados.
     logI2cBusScan();
+    if (OLED_ENABLED) {
+        const bool oledReady = displayManager.begin();
+        Serial.print("[DISPLAY] oled_init=");
+        Serial.print(oledReady ? "success" : "absent_or_failed");
+        if (oledReady) {
+            Serial.print(" address=");
+            printHexAddress(displayManager.resolvedAddress());
+            Serial.print(OLED_CONTROLLER_SH1106 ? " controller=sh1106" : " controller=ssd1306_compat");
+        }
+        Serial.println();
+        displayManager.noteBootStep("display oled ativo");
+    } else {
+        Serial.println("[DISPLAY] oled_init=disabled");
+    }
     co2Sensor.begin();
     Serial.print("[SENSOR] scd40_init=");
     Serial.print(co2Sensor.isReady() ? "success" : "failed");
@@ -449,13 +514,17 @@ void setup() {
     } else {
         Serial.println("[SENSOR] sound_ready=false reason=sensor_not_installed");
     }
+    displayManager.noteBootStep("sensores i2c ativos");
     bool audioReady = audioPlaybackService.begin();
+    audioServiceReadyAtBoot = audioReady;
+    displayManager.noteBootStep(audioReady ? "audio pronto" : "audio desabilitado");
     Serial.print("[AUDIO] service_init=");
     Serial.print(audioReady ? "ready" : "disabled");
     Serial.println(" i2s_init=lazy");
     mqttClient.setCallback(handleMqttMessage);
     mqttPublisher.setCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE);
     mqttPublisher.setAudioCommandTopic(audioCommandTopic.c_str());
+    displayManager.noteBootStep("mqtt configurado");
 }
 
 void loop() {
@@ -477,11 +546,31 @@ void loop() {
     bool mqttConnected = mqttClient.connected();
     if (mqttConnected && !mqttWasConnected) {
         beginStatusBlink(3);
+        firstMqttConnectionSeen = true;
     }
     mqttWasConnected = mqttConnected;
 
     mqttPublisher.loop();
     audioPlaybackService.loop(std::string(timeProvider.nowIsoUtc().c_str()), now);
+
+    // ---- Node status snapshot for indicators and display ----
+    if (!bootCompleted && (firstMqttConnectionSeen || now >= BOOT_COMPLETION_TIMEOUT_MS)) {
+        bootCompleted = true;
+        Serial.println("[BOOT] boot_completed");
+    }
+    nodeStatus.booting = !bootCompleted;
+    nodeStatus.wifiConnected = wifiConnected;
+    nodeStatus.mqttConnected = mqttConnected;
+    nodeStatus.audioServiceReady = audioServiceReadyAtBoot;
+    nodeStatus.audioPlaying = audioPlaybackService.isPlaying();
+    {
+        const DigitalLineState radarLine = radarSensor.lastLineState();
+        nodeStatus.radarOk = radarLine == DigitalLineState::DrivenHigh || radarLine == DigitalLineState::DrivenLow;
+    }
+    updateDerivedFaults(now, wifiConnected, mqttConnected);
+
+    statusIndicators.update(inputsFromNodeStatus(nodeStatus), now);
+    displayManager.update(nodeStatus, now);
 
     if (now - lastPublishAt < PUBLISH_INTERVAL_MS) {
         return;
@@ -499,6 +588,25 @@ void loop() {
     Scd4xMeasurement co2Measurement = co2Sensor.read();
     applyCo2Measurement(reading, co2Measurement);
     String measuredAt = timeProvider.nowIsoUtc();
+
+    // Mirror the latest real measurements into the node status (never re-reads sensors).
+    nodeStatus.hasTemperature = reading.hasTemperature;
+    nodeStatus.temperatureCelsius = reading.temperatureCelsius;
+    nodeStatus.hasHumidity = reading.hasHumidity;
+    nodeStatus.humidityPercentage = reading.humidityPercentage;
+    nodeStatus.hasLux = reading.hasLuminosity;
+    nodeStatus.luminosityLux = reading.luminosityLux;
+    nodeStatus.hasCo2 = reading.hasCo2;
+    nodeStatus.co2Ppm = reading.co2Ppm;
+    nodeStatus.radarStateKnown = radarReading.isValid;
+    if (radarReading.isValid && radarReading.presenceDetected) {
+        lastRadarMotionAt = now;
+    }
+    nodeStatus.radarMotionDetected = (now - lastRadarMotionAt) < FACE_ATTENTION_WINDOW_MS;
+
+    consecutiveDhtFailures = (reading.hasTemperature || reading.hasHumidity) ? 0 : consecutiveDhtFailures + 1;
+    consecutiveLightFailures = reading.hasLuminosity ? 0 : consecutiveLightFailures + 1;
+    consecutiveCo2Failures = reading.hasCo2 ? 0 : consecutiveCo2Failures + 1;
 
     logEnvironmentReading(reading, measuredAt, radarReading, soundStats, co2Measurement);
     bool published = mqttPublisher.publishEnvironment(reading, std::string(measuredAt.c_str()));

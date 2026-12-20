@@ -40,3 +40,28 @@ constexpr int AUDIO_DEFAULT_VOLUME = 60;
 constexpr int AUDIO_MAX_VOLUME = 100;
 constexpr unsigned long AUDIO_MAX_DURATION_MS = 30000;
 constexpr int AUDIO_QUEUE_CAPACITY = 4;
+
+// ---- Indicadores visuais (LEDs externos) ----
+// LED vermelho GPIO 18 e LED verde GPIO 19, ambos com resistor em serie,
+// polaridade convencional, acionamento em nivel HIGH.
+constexpr int RED_LED_PIN = 18;
+constexpr int GREEN_LED_PIN = 19;
+// Janela para classificar falha de conectividade como "prolongada" (LED vermelho intermitente).
+constexpr unsigned long CONNECTIVITY_PROLONGED_FAULT_MS = 30000;
+
+// ---- Display OLED (I2C compartilhado com BH1750 + SCD40) ----
+constexpr bool OLED_ENABLED = true;
+constexpr uint8_t OLED_I2C_ADDRESS = 0x3C;
+constexpr uint8_t OLED_I2C_ADDRESS_ALT = 0x3D;
+// Controlador: o modulo NFP1315-157B usa painel SSD1315 (compativel com
+// comandos SSD1306). Se a validacao fisica mostrar deslocamento de colunas,
+// trocar para SH1106 aqui — decisao documentada no wiring.
+constexpr bool OLED_CONTROLLER_SH1106 = false;
+constexpr uint8_t OLED_CONTRAST = 120;  // contraste reduzido: mitigacao de burn-in
+constexpr unsigned long DISPLAY_FACE_MS = 15000;
+constexpr unsigned long DISPLAY_ENVIRONMENT_MS = 10000;
+constexpr unsigned long DISPLAY_DIAGNOSTICS_MS = 5000;
+constexpr unsigned long DISPLAY_ALERT_MS = 6000;
+constexpr unsigned long DISPLAY_ANIMATION_FRAME_MS = 120;  // ~8 fps, leve para o barramento I2C
+// "Movimento recente" para a expressao de atencao do rosto.
+constexpr unsigned long FACE_ATTENTION_WINDOW_MS = 8000;
