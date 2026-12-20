@@ -27,9 +27,10 @@ $AUDIO_I2S_LRC_PIN = Get-Pin "AUDIO_I2S_LRC_PIN"
 $AUDIO_I2S_DIN_PIN = Get-Pin "AUDIO_I2S_DIN_PIN"
 $HEARTBEAT_LED_PIN = Get-Pin "HEARTBEAT_LED_PIN"
 $PRESENCE_SENSOR_PIN = Get-Pin "PRESENCE_SENSOR_PIN"
+$RADAR_MOTION_SENSOR_PIN = Get-Pin "RADAR_MOTION_SENSOR_PIN"
 $SOUND_SENSOR_PIN = Get-Pin "SOUND_SENSOR_PIN"
 
-if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or $null -eq $AUDIO_I2S_BCLK_PIN -or $null -eq $AUDIO_I2S_LRC_PIN -or $null -eq $AUDIO_I2S_DIN_PIN -or $null -eq $HEARTBEAT_LED_PIN -or $null -eq $PRESENCE_SENSOR_PIN -or $null -eq $SOUND_SENSOR_PIN) {
+if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or $null -eq $AUDIO_I2S_BCLK_PIN -or $null -eq $AUDIO_I2S_LRC_PIN -or $null -eq $AUDIO_I2S_DIN_PIN -or $null -eq $HEARTBEAT_LED_PIN -or $null -eq $PRESENCE_SENSOR_PIN -or $null -eq $RADAR_MOTION_SENSOR_PIN -or $null -eq $SOUND_SENSOR_PIN) {
     $failures.Add("Could not parse all pin configurations in AppConfig.h")
 } else {
     # Check collisions
@@ -37,7 +38,7 @@ if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or
         $failures.Add("AUDIO_I2S_DIN_PIN is equal to PRESENCE_SENSOR_PIN ($AUDIO_I2S_DIN_PIN)")
     }
 
-    $sensorPins = @($DHT_PIN, $I2C_SDA_PIN, $I2C_SCL_PIN, $PRESENCE_SENSOR_PIN, $SOUND_SENSOR_PIN)
+    $sensorPins = @($DHT_PIN, $I2C_SDA_PIN, $I2C_SCL_PIN, $PRESENCE_SENSOR_PIN, $RADAR_MOTION_SENSOR_PIN, $SOUND_SENSOR_PIN)
     if ($sensorPins -contains $AUDIO_I2S_BCLK_PIN) {
         $failures.Add("AUDIO_I2S_BCLK_PIN is equal to a sensor pin ($AUDIO_I2S_BCLK_PIN)")
     }
@@ -60,6 +61,7 @@ if ($null -eq $DHT_PIN -or $null -eq $I2C_SDA_PIN -or $null -eq $I2C_SCL_PIN -or
         "AUDIO_I2S_LRC_PIN" = $AUDIO_I2S_LRC_PIN
         "AUDIO_I2S_DIN_PIN" = $AUDIO_I2S_DIN_PIN
         "PRESENCE_SENSOR_PIN" = $PRESENCE_SENSOR_PIN
+        "RADAR_MOTION_SENSOR_PIN" = $RADAR_MOTION_SENSOR_PIN
         "SOUND_SENSOR_PIN" = $SOUND_SENSOR_PIN
     }
 
@@ -98,6 +100,7 @@ Check-Doc-Pin "docs\architecture\firmware-hardware-wiring.md" 'BCLK/SCK\s*\|\s*G
 Check-Doc-Pin "docs\architecture\firmware-hardware-wiring.md" 'LRC/WS\s*\|\s*GPIO\s*(\d+)' $AUDIO_I2S_LRC_PIN "AUDIO_I2S_LRC_PIN in wiring doc"
 Check-Doc-Pin "docs\architecture\firmware-hardware-wiring.md" 'DIN\s*\|\s*GPIO\s*(\d+)' $AUDIO_I2S_DIN_PIN "AUDIO_I2S_DIN_PIN in wiring doc"
 Check-Doc-Pin "docs\architecture\firmware-hardware-wiring.md" 'Presence OUT\s*\|\s*GPIO\s*(\d+)' $PRESENCE_SENSOR_PIN "PRESENCE_SENSOR_PIN in wiring doc"
+Check-Doc-Pin "docs\architecture\firmware-hardware-wiring.md" 'Radar OUT\s*\|\s*GPIO\s*(\d+)' $RADAR_MOTION_SENSOR_PIN "RADAR_MOTION_SENSOR_PIN in wiring doc"
 Check-Doc-Pin "docs\architecture\firmware-hardware-wiring.md" 'Sound AO\s*\|\s*GPIO\s*(\d+)' $SOUND_SENSOR_PIN "SOUND_SENSOR_PIN in wiring doc"
 
 # Verify SDD doc
@@ -108,6 +111,7 @@ Check-Doc-Pin "docs\sdd\firmware-sdd.md" 'BCLK/SCK:\s*GPIO\s*(\d+)' $AUDIO_I2S_B
 Check-Doc-Pin "docs\sdd\firmware-sdd.md" 'LRC/WS:\s*GPIO\s*(\d+)' $AUDIO_I2S_LRC_PIN "AUDIO_I2S_LRC_PIN in SDD doc"
 Check-Doc-Pin "docs\sdd\firmware-sdd.md" 'DIN:\s*GPIO\s*(\d+)' $AUDIO_I2S_DIN_PIN "AUDIO_I2S_DIN_PIN in SDD doc"
 Check-Doc-Pin "docs\sdd\firmware-sdd.md" 'Presence OUT:\s*GPIO\s*(\d+)' $PRESENCE_SENSOR_PIN "PRESENCE_SENSOR_PIN in SDD doc"
+Check-Doc-Pin "docs\sdd\firmware-sdd.md" 'Radar OUT:\s*GPIO\s*(\d+)' $RADAR_MOTION_SENSOR_PIN "RADAR_MOTION_SENSOR_PIN in SDD doc"
 Check-Doc-Pin "docs\sdd\firmware-sdd.md" 'Sound AO:\s*GPIO\s*(\d+)' $SOUND_SENSOR_PIN "SOUND_SENSOR_PIN in SDD doc"
 
 # Verify squad memory doc
@@ -118,6 +122,7 @@ Check-Doc-Pin "docs\squad\firmware-agent-memory.md" 'MAX98357A BCLK/SCK:\s*GPIO\
 Check-Doc-Pin "docs\squad\firmware-agent-memory.md" 'MAX98357A LRC/WS:\s*GPIO\s*(\d+)' $AUDIO_I2S_LRC_PIN "AUDIO_I2S_LRC_PIN in squad memory doc"
 Check-Doc-Pin "docs\squad\firmware-agent-memory.md" 'MAX98357A DIN:\s*GPIO\s*(\d+)' $AUDIO_I2S_DIN_PIN "AUDIO_I2S_DIN_PIN in squad memory doc"
 Check-Doc-Pin "docs\squad\firmware-agent-memory.md" 'Presence OUT:\s*GPIO\s*(\d+)' $PRESENCE_SENSOR_PIN "PRESENCE_SENSOR_PIN in squad memory doc"
+Check-Doc-Pin "docs\squad\firmware-agent-memory.md" 'Radar OUT:\s*GPIO\s*(\d+)' $RADAR_MOTION_SENSOR_PIN "RADAR_MOTION_SENSOR_PIN in squad memory doc"
 Check-Doc-Pin "docs\squad\firmware-agent-memory.md" 'Sound AO:\s*GPIO\s*(\d+)' $SOUND_SENSOR_PIN "SOUND_SENSOR_PIN in squad memory doc"
 
 # 3. Global scan for dangerous patterns
