@@ -30,6 +30,7 @@
 #include "DisplayManager.h"
 #include "IndicatorState.h"
 #include "NodeStatus.h"
+#include "NotificationSoundService.h"
 #include "ScreenContent.h"
 #include "SoundLevelStats.h"
 #include "StatusIndicators.h"
@@ -59,6 +60,7 @@ AudioPlaybackQueue audioPlaybackQueue;
 AudioPlaybackService audioPlaybackService(audioOutputDriver, audioStatusPublisher, audioPlaybackQueue);
 std::string audioCommandTopic = buildAudioCommandTopic(ROOM_SLUG, DEVICE_EXTERNAL_ID);
 StatusIndicators statusIndicators(RED_LED_PIN, GREEN_LED_PIN);
+NotificationSoundService notificationSoundService;
 DisplayManager displayManager(OLED_I2C_ADDRESS, OLED_I2C_ADDRESS_ALT, OLED_CONTROLLER_SH1106, OLED_CONTRAST, CO2_ALERT_THRESHOLD_PPM, TEMP_ALERT_THRESHOLD_CELSIUS);
 NodeStatus nodeStatus;
 bool audioServiceReadyAtBoot = false;
@@ -516,6 +518,9 @@ void setup() {
     }
     displayManager.noteBootStep("sensores i2c ativos");
     bool audioReady = audioPlaybackService.begin();
+    if (audioReady) {
+        notificationSoundService.begin(&audioOutputDriver, NOTIFY_VOLUME);
+    }
     audioServiceReadyAtBoot = audioReady;
     displayManager.noteBootStep(audioReady ? "audio pronto" : "audio desabilitado");
     Serial.print("[AUDIO] service_init=");
@@ -571,6 +576,26 @@ void loop() {
 
     statusIndicators.update(inputsFromNodeStatus(nodeStatus), now);
     displayManager.update(nodeStatus, now);
+
+    // ---- Notification sounds (transitions only; quiet window in UTC) ----
+    {
+        int minutesOfDayUtc = -1;
+        if (timeProvider.isReady()) {
+            const String iso = timeProvider.nowIsoUtc();
+            // ISO-8601 "YYYY-MM-DDTHH:MM:SSZ" -> HH at [11..12], MM at [14..15]
+            if (iso.length() >= 16) {
+                minutesOfDayUtc = (iso.substring(11, 13).toInt() * 60) + iso.substring(14, 16).toInt();
+            }
+        }
+        const bool alertEnvActive =
+            (nodeStatus.hasCo2 && nodeStatus.co2Ppm > CO2_ALERT_THRESHOLD_PPM) ||
+            (nodeStatus.hasTemperature && nodeStatus.temperatureCelsius > TEMP_ALERT_THRESHOLD_CELSIUS);
+        const bool externalAudio = audioPlaybackService.isPlaying();
+        QuietWindow quietWindow;
+        quietWindow.startMinUtc = NOTIFY_QUIET_START_MIN_UTC;
+        quietWindow.endMinUtc = NOTIFY_QUIET_END_MIN_UTC;
+        notificationSoundService.loop(nodeStatus, alertEnvActive, externalAudio, now, minutesOfDayUtc, quietWindow);
+    }
 
     if (now - lastPublishAt < PUBLISH_INTERVAL_MS) {
         return;

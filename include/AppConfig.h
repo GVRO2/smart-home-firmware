@@ -41,6 +41,14 @@ constexpr int AUDIO_MAX_VOLUME = 100;
 constexpr unsigned long AUDIO_MAX_DURATION_MS = 30000;
 constexpr int AUDIO_QUEUE_CAPACITY = 4;
 
+// ---- Sons de notificacao locais (docs/sdd/notification-sounds-sdd.md) ----
+// Volume proprio, independente do volume de musica/fala comandada.
+constexpr int NOTIFY_VOLUME = 80;
+// Janela de silencio noturno em minutos-do-dia UTC.
+// 22:00-07:00 horario local Brasil (UTC-3) == 01:00-10:00 UTC.
+constexpr int NOTIFY_QUIET_START_MIN_UTC = 60;
+constexpr int NOTIFY_QUIET_END_MIN_UTC = 600;
+
 // ---- Indicadores visuais (LEDs externos) ----
 // LED vermelho GPIO 18 e LED verde GPIO 19, ambos com resistor em serie,
 // polaridade convencional, acionamento em nivel HIGH.

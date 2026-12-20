@@ -247,7 +247,7 @@ void I2sAudioOutputDriver::loop(unsigned long nowMs) {
 
 #ifdef ARDUINO
     int16_t samples[256];
-    float amplitude = 3000.0f * (static_cast<float>(volume_) / 100.0f);
+    float amplitude = 16000.0f * (static_cast<float>(volume_) / 100.0f);
     for (int i = 0; i < 128; ++i) {
         float angle = 2.0f * PI * static_cast<float>(frequencyHz_) * static_cast<float>(sampleIndex_++) / static_cast<float>(SAMPLE_RATE);
         int16_t sample = static_cast<int16_t>(std::sin(angle) * amplitude);

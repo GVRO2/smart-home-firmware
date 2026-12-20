@@ -1174,6 +1174,21 @@ void shouldOmitIpAddressWhenEmptyIpIsProvided() {
     TEST_ASSERT_TRUE(document["ipAddress"].isNull());
 }
 
+// ---- Notification sound logic tests (test_notification_logic.cpp) ----
+void shouldHaveSdMelodyShapes();
+void shouldFireOnBootCompletionEdge();
+void shouldFireAlertEnvOnlyOnEdge();
+void shouldNotFireBeforeBootCompletes();
+void shouldRespectAlertEnvCooldownOnOscillation();
+void shouldFireConnectivityLostAndRecovered();
+void shouldPickHighestPriorityWhenMultipleEdges();
+void shouldComputeQuietWindowCorrectly();
+void shouldHandleWraparoundWindow();
+void shouldBlockEverythingInsideQuietWindow();
+void shouldAllowEverythingOutsideQuietWhenTimeKnown();
+void shouldSuppressLowPriorityWhenTimeUnknown();
+void shouldHaveCooldownsPerSdd();
+
 int main(int argc, char** argv) {
     UNITY_BEGIN();
     RUN_TEST(shouldAcceptReadingWhenTemperatureAndHumidityAreValid);
@@ -1334,5 +1349,18 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldResolveRestingExpressionAfterExtendedInactivity);
     RUN_TEST(shouldPreferAttentionOverResting);
     RUN_TEST(shouldKeepRestingEyesClosed);
+    RUN_TEST(shouldHaveSdMelodyShapes);
+    RUN_TEST(shouldFireOnBootCompletionEdge);
+    RUN_TEST(shouldFireAlertEnvOnlyOnEdge);
+    RUN_TEST(shouldNotFireBeforeBootCompletes);
+    RUN_TEST(shouldRespectAlertEnvCooldownOnOscillation);
+    RUN_TEST(shouldFireConnectivityLostAndRecovered);
+    RUN_TEST(shouldPickHighestPriorityWhenMultipleEdges);
+    RUN_TEST(shouldComputeQuietWindowCorrectly);
+    RUN_TEST(shouldHandleWraparoundWindow);
+    RUN_TEST(shouldBlockEverythingInsideQuietWindow);
+    RUN_TEST(shouldAllowEverythingOutsideQuietWhenTimeKnown);
+    RUN_TEST(shouldSuppressLowPriorityWhenTimeUnknown);
+    RUN_TEST(shouldHaveCooldownsPerSdd);
     return UNITY_END();
 }
