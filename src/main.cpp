@@ -11,6 +11,9 @@
 #include "GpioPresenceSensor.h"
 #include "HeapUsageMonitor.h"
 #include "I2sAudioOutputDriver.h"
+#include "identity/BootIdentity.h"
+#include "identity/DeviceIdentity.h"
+#include "identity/FirmwareIdentity.h"
 #include "KnownWifiNetworkProvider.h"
 #include "LwipMqttBrokerProber.h"
 #include "MqttBrokerDiscovery.h"
@@ -42,6 +45,7 @@
 #include "WiFiConnection.h"
 #include <ArduinoJson.h>
 #include <WiFi.h>
+#include <esp_system.h>
 #include <string>
 
 KnownWifiNetworkProvider knownWifiNetworkProvider;
@@ -56,6 +60,9 @@ GpioPresenceSensor radarSensor(RADAR_MOTION_SENSOR_PIN);
 // SCD40: CO2 publicado como co2Ppm quando a leitura e valida (smart-home ADR-019).
 Scd40Co2Sensor co2Sensor(SCD40_I2C_ADDRESS, Wire);
 HeapUsageMonitor heapUsageMonitor;
+DeviceIdentity deviceIdentity(DEVICE_EXTERNAL_ID, ROOM_SLUG);
+FirmwareIdentity firmwareIdentity;
+BootIdentity bootIdentity(esp_random(), esp_random());
 PubSubMqttClientAdapter mqttClient(MQTT_HOST_VALUE, MQTT_PORT_VALUE);
 MqttPublisher mqttPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL_ID, MQTT_HOST_VALUE, MQTT_PORT_VALUE);
 
@@ -493,6 +500,12 @@ void setup() {
     Serial.println("[BOOT] firmware_start");
     Serial.println("[BOOT] config_loaded");
     heapUsageMonitor.begin();
+    Serial.print("[BOOT] bootId=");
+    Serial.print(bootIdentity.bootId().c_str());
+    Serial.print(" firmwareVersion=");
+    Serial.print(firmwareIdentity.firmwareVersion().c_str());
+    Serial.print(" deviceId=");
+    Serial.println(deviceIdentity.deviceId().c_str());
     if (isStrappingPin(DHT_PIN)) {
         Serial.print("[BOOT] warning=dht_pin_is_strapping pin=");
         Serial.println(DHT_PIN);

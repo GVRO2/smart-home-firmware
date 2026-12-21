@@ -1201,8 +1201,25 @@ void shouldSupportAutoTokenWithoutTryingLiteralConfiguredHost();
 void shouldNotPersistDiscoveredHostWhenAuthenticatedConnectFails();
 void shouldRespectRetryCooldownAndDisableScanWhenAutoDiscoveryFlagIsFalse();
 
+void shouldGenerateDistinctBootIdsAcrossBoots();
+void shouldGenerateUniqueBootIdsAcrossManyBoots();
+void shouldFormatBootIdAsLowercaseHexOf16Chars();
+void shouldStartSequenceAtOneAndIncrementMonotonically();
+void shouldRestartSequenceOnNewBoot();
+void shouldExposeStableDeviceIdentityWithoutSecrets();
+void shouldExposeNonEmptyFirmwareVersion();
+void shouldNotEmbedCommitIdWhenBuildFlagIsAbsent();
+
 int main(int argc, char** argv) {
     UNITY_BEGIN();
+    RUN_TEST(shouldGenerateDistinctBootIdsAcrossBoots);
+    RUN_TEST(shouldGenerateUniqueBootIdsAcrossManyBoots);
+    RUN_TEST(shouldFormatBootIdAsLowercaseHexOf16Chars);
+    RUN_TEST(shouldStartSequenceAtOneAndIncrementMonotonically);
+    RUN_TEST(shouldRestartSequenceOnNewBoot);
+    RUN_TEST(shouldExposeStableDeviceIdentityWithoutSecrets);
+    RUN_TEST(shouldExposeNonEmptyFirmwareVersion);
+    RUN_TEST(shouldNotEmbedCommitIdWhenBuildFlagIsAbsent);
     RUN_TEST(shouldAcceptReadingWhenTemperatureAndHumidityAreValid);
     RUN_TEST(shouldAcceptReadingWhenOnlyTemperatureIsValid);
     RUN_TEST(shouldAcceptReadingWhenOnlyHumidityIsValid);
