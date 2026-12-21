@@ -9,6 +9,7 @@
 #include "Bh1750LightSensor.h"
 #include "DhtEnvironmentSensor.h"
 #include "GpioPresenceSensor.h"
+#include "HeapUsageMonitor.h"
 #include "I2sAudioOutputDriver.h"
 #include "KnownWifiNetworkProvider.h"
 #include "LwipMqttBrokerProber.h"
@@ -54,6 +55,7 @@ GpioPresenceSensor presenceSensor(PRESENCE_SENSOR_PIN);
 GpioPresenceSensor radarSensor(RADAR_MOTION_SENSOR_PIN);
 // SCD40: CO2 publicado como co2Ppm quando a leitura e valida (smart-home ADR-019).
 Scd40Co2Sensor co2Sensor(SCD40_I2C_ADDRESS, Wire);
+HeapUsageMonitor heapUsageMonitor;
 PubSubMqttClientAdapter mqttClient(MQTT_HOST_VALUE, MQTT_PORT_VALUE);
 MqttPublisher mqttPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL_ID, MQTT_HOST_VALUE, MQTT_PORT_VALUE);
 
@@ -490,6 +492,7 @@ void setup() {
 
     Serial.println("[BOOT] firmware_start");
     Serial.println("[BOOT] config_loaded");
+    heapUsageMonitor.begin();
     if (isStrappingPin(DHT_PIN)) {
         Serial.print("[BOOT] warning=dht_pin_is_strapping pin=");
         Serial.println(DHT_PIN);
@@ -648,6 +651,7 @@ void loop() {
 
     mqttPublisher.loop();
     audioPlaybackService.loop(std::string(timeProvider.nowIsoUtc().c_str()), now);
+    heapUsageMonitor.loop(now, wifiConnected, mqttClient.connected(), audioPlaybackService.isPlaying());
 
     // ---- Node status snapshot for indicators and display ----
     if (!bootCompleted && (firstMqttConnectionSeen || now >= BOOT_COMPLETION_TIMEOUT_MS)) {
