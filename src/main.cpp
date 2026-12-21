@@ -12,6 +12,7 @@
 #include "HeapUsageMonitor.h"
 #include "I2sAudioOutputDriver.h"
 #include "diagnostics/DiagnosticLogger.h"
+#include "diagnostics/DiagnosticRingBuffer.h"
 #include "diagnostics/MqttLogSink.h"
 #include "diagnostics/SerialLogSink.h"
 #include "identity/BootIdentity.h"
@@ -94,9 +95,10 @@ MqttPublisherEndpointConnector mqttEndpointConnector(mqttClient, mqttPublisher);
 static uint32_t uptimeMillis() {
     return static_cast<uint32_t>(millis());
 }
+DiagnosticRingBuffer diagnosticRing(8192, ROOM_SLUG, DEVICE_EXTERNAL_ID);
 DiagnosticLogger diagnosticLogger(deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
 SerialLogSink serialLogSink;
-MqttLogSink mqttLogSink(mqttClient);
+MqttLogSink mqttLogSink(mqttClient, &diagnosticRing);
 MqttDiscoveryCoordinator mqttDiscoveryCoordinator(
     MQTT_HOST_VALUE,
     MQTT_PORT_VALUE,
@@ -594,6 +596,8 @@ void setup() {
     displayManager.noteBootStep("mqtt configurado");
 }
 
+static uint32_t lastRingReplayMs = 0;
+
 void loop() {
     unsigned long now = millis();
     processHeartbeat(now);
@@ -679,6 +683,10 @@ void loop() {
     heapUsageMonitor.loop(now, wifiConnected, mqttClient.connected(), audioPlaybackService.isPlaying());
     diagnosticLogger.setTimeSynchronized(timeProvider.isReady(), std::string(timeProvider.nowIsoUtc().c_str()));
     diagnosticLogger.loopDrain(2);
+    if (mqttConnected && diagnosticRing.size() > 0 && now - lastRingReplayMs >= 200) {
+        diagnosticRing.replayBatch(mqttClient, 2);
+        lastRingReplayMs = now;
+    }
 
     // ---- Node status snapshot for indicators and display ----
     if (!bootCompleted && (firstMqttConnectionSeen || now >= BOOT_COMPLETION_TIMEOUT_MS)) {

@@ -1223,6 +1223,19 @@ void shouldDrainAtMostMaxRecordsPerLoopPass();
 void shouldIncludeOccurredAtOnlyWhenTimeSynchronized();
 void shouldFanOutSingleEventToAllRegisteredSinks();
 void shouldNeverProducePayloadLargerThan512BytesWithMaximalFields();
+void shouldStoreOfferedRecordsWithinByteBudget();
+void shouldEvictOldestNonCriticalWhenOverBudget();
+void shouldNeverEvictCriticalToAcceptNonCritical();
+void shouldEvictOldestCriticalWhenCriticalArrivesAtAllCriticalFullRing();
+void shouldKeepDroppedTotalMonotonicWithinBoot();
+void shouldDropIncomingWhenSingleRecordExceedsEntireBudget();
+void shouldReplayOldestFirstWithReplayTrueAndOriginalSequence();
+void shouldKeepEntryWhenReplayPublishFailsAndNotDuplicateOnRetry();
+void shouldNotAttemptReplayWhenMqttDisconnected();
+void shouldBoundReplayBatchPerPass();
+void shouldRouteReplayToOriginalLevelTopic();
+void shouldAccountBytesIncludingPerEntryOverhead();
+
 
 
 int main(int argc, char** argv) {
@@ -1249,6 +1262,19 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldIncludeOccurredAtOnlyWhenTimeSynchronized);
     RUN_TEST(shouldFanOutSingleEventToAllRegisteredSinks);
     RUN_TEST(shouldNeverProducePayloadLargerThan512BytesWithMaximalFields);
+    RUN_TEST(shouldStoreOfferedRecordsWithinByteBudget);
+    RUN_TEST(shouldEvictOldestNonCriticalWhenOverBudget);
+    RUN_TEST(shouldNeverEvictCriticalToAcceptNonCritical);
+    RUN_TEST(shouldEvictOldestCriticalWhenCriticalArrivesAtAllCriticalFullRing);
+    RUN_TEST(shouldKeepDroppedTotalMonotonicWithinBoot);
+    RUN_TEST(shouldDropIncomingWhenSingleRecordExceedsEntireBudget);
+    RUN_TEST(shouldReplayOldestFirstWithReplayTrueAndOriginalSequence);
+    RUN_TEST(shouldKeepEntryWhenReplayPublishFailsAndNotDuplicateOnRetry);
+    RUN_TEST(shouldNotAttemptReplayWhenMqttDisconnected);
+    RUN_TEST(shouldBoundReplayBatchPerPass);
+    RUN_TEST(shouldRouteReplayToOriginalLevelTopic);
+    RUN_TEST(shouldAccountBytesIncludingPerEntryOverhead);
+
 
     RUN_TEST(shouldAcceptReadingWhenTemperatureAndHumidityAreValid);
     RUN_TEST(shouldAcceptReadingWhenOnlyTemperatureIsValid);
