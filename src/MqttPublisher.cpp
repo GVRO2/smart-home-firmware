@@ -4,12 +4,9 @@
 
 #include <string>
 
+#include "connectivity/ReconnectBackoff.h"
 #include "MqttCredentials.h"
 #include "MqttMessageBuilder.h"
-
-namespace {
-constexpr unsigned long MQTT_RETRY_INTERVAL_MS = 10000;
-}
 
 MqttPublisher::MqttPublisher(
     IMqttClient& client,
@@ -49,7 +46,10 @@ void MqttPublisher::ensureConnected() {
     }
 
     unsigned long now = millis();
-    if (lastConnectAttemptAt_ != 0 && now - lastConnectAttemptAt_ < MQTT_RETRY_INTERVAL_MS) {
+    // Exponential backoff with deterministic per-device jitter (T9, R-03/R-07):
+    // 1 s base doubling to a 30 s cap, instead of a fixed retry drumbeat.
+    uint32_t retryDelayMs = connectivity::backoffForDeviceMs(deviceExternalId_, consecutiveConnectFailures_);
+    if (lastConnectAttemptAt_ != 0 && now - lastConnectAttemptAt_ < retryDelayMs) {
         return;
     }
 
@@ -172,8 +172,12 @@ void MqttPublisher::connectInternal() {
         : client_.connect(deviceExternalId_, nullptr, nullptr);
     if (connected) {
         Serial.println("[MQTT] connected");
+        consecutiveConnectFailures_ = 0;
         subscribeAudioCommands();
     } else {
+        if (consecutiveConnectFailures_ < 30) {
+            ++consecutiveConnectFailures_;
+        }
         Serial.print("[MQTT] connect_failed state=");
         Serial.println(client_.state());
         Serial.print("[MQTT] connect_failed host=");

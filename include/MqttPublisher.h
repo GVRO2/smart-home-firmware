@@ -42,4 +42,5 @@ private:
     const char* password_ = nullptr;
     std::string localIpAddress_;
     unsigned long lastConnectAttemptAt_;
+    uint32_t consecutiveConnectFailures_ = 0;
 };

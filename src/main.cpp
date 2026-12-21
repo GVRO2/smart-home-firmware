@@ -11,6 +11,9 @@
 #include "GpioPresenceSensor.h"
 #include "HeapUsageMonitor.h"
 #include "I2sAudioOutputDriver.h"
+#include "connectivity/AvailabilityPublisher.h"
+#include "connectivity/DeviceHealthResolver.h"
+#include "connectivity/HeartbeatPublisher.h"
 #include "diagnostics/DiagnosticLogger.h"
 #include "diagnostics/DiagnosticRingBuffer.h"
 #include "diagnostics/MqttLogSink.h"
@@ -96,6 +99,7 @@ static uint32_t uptimeMillis() {
     return static_cast<uint32_t>(millis());
 }
 DiagnosticRingBuffer diagnosticRing(8192, ROOM_SLUG, DEVICE_EXTERNAL_ID);
+connectivity::HeartbeatPublisher heartbeatPublisher(deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
 DiagnosticLogger diagnosticLogger(deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
 SerialLogSink serialLogSink;
 MqttLogSink mqttLogSink(mqttClient, &diagnosticRing);
@@ -591,6 +595,11 @@ void setup() {
     Serial.print(audioReady ? "ready" : "disabled");
     Serial.println(" i2s_init=lazy");
     mqttClient.setCallback(handleMqttMessage);
+    {
+        std::string lwtTopic = "home/" + std::string(ROOM_SLUG) + "/" + DEVICE_EXTERNAL_ID + "/status/availability";
+        std::string lwtPayload = connectivity::buildLwtPayload(deviceIdentity, firmwareIdentity, bootIdentity);
+        mqttClient.setWill(lwtTopic.c_str(), lwtPayload.c_str(), true);
+    }
     mqttPublisher.setCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE);
     mqttPublisher.setAudioCommandTopic(audioCommandTopic.c_str());
     displayManager.noteBootStep("mqtt configurado");
@@ -675,6 +684,7 @@ void loop() {
     if (mqttConnected && !mqttWasConnected) {
         beginStatusBlink(3);
         firstMqttConnectionSeen = true;
+        connectivity::publishOnlineAvailability(mqttClient, deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
     }
     mqttWasConnected = mqttConnected;
 
@@ -686,6 +696,13 @@ void loop() {
     if (mqttConnected && diagnosticRing.size() > 0 && now - lastRingReplayMs >= 200) {
         diagnosticRing.replayBatch(mqttClient, 2);
         lastRingReplayMs = now;
+    }
+    {
+        connectivity::HealthInputs healthInputs;
+        healthInputs.wifiConnected = wifiConnected;
+        healthInputs.mqttConnected = mqttConnected;
+        healthInputs.sensorFault = nodeStatus.sensorFault;
+        heartbeatPublisher.loop(now, mqttClient, healthInputs);
     }
 
     // ---- Node status snapshot for indicators and display ----

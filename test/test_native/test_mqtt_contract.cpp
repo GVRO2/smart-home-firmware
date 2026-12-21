@@ -1235,6 +1235,23 @@ void shouldNotAttemptReplayWhenMqttDisconnected();
 void shouldBoundReplayBatchPerPass();
 void shouldRouteReplayToOriginalLevelTopic();
 void shouldAccountBytesIncludingPerEntryOverhead();
+void shouldDoubleBackoffFromOneSecondBase();
+void shouldCapBackoffAtThirtySeconds();
+void shouldApplyJitterWithinTwentyPercentDeterministically();
+void shouldDecorrelateJitterPerDevice();
+void shouldResolveHealthyWhenNoFaults();
+void shouldResolveDegradedOnSensorFault();
+void shouldResolveDegradedOnMqttLossWithWifiUp();
+void shouldResolveOperationRunningInV1();
+void shouldPublishHeartbeatWithFullEnvelopeAndIndependentFields();
+void shouldPublishHeartbeatEvery15SecondsNotFaster();
+void shouldNotPublishHeartbeatWhenMqttDisconnected();
+void shouldReflectDegradedHealthInHeartbeat();
+void shouldBuildOnlineAvailabilityWithUptimeAndCause();
+void shouldBuildLwtPayloadOfflineWithoutUptime();
+void shouldConsumeDistinctSequencesAcrossPayloadTypes();
+void shouldPublishOnlineAvailabilityRetainedOnConnect();
+
 
 
 
@@ -1273,7 +1290,23 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldNotAttemptReplayWhenMqttDisconnected);
     RUN_TEST(shouldBoundReplayBatchPerPass);
     RUN_TEST(shouldRouteReplayToOriginalLevelTopic);
-    RUN_TEST(shouldAccountBytesIncludingPerEntryOverhead);
+    RUN_TEST(shouldAccountBytesIncludingPerEntryOverhead);    RUN_TEST(shouldDoubleBackoffFromOneSecondBase);
+    RUN_TEST(shouldCapBackoffAtThirtySeconds);
+    RUN_TEST(shouldApplyJitterWithinTwentyPercentDeterministically);
+    RUN_TEST(shouldDecorrelateJitterPerDevice);
+    RUN_TEST(shouldResolveHealthyWhenNoFaults);
+    RUN_TEST(shouldResolveDegradedOnSensorFault);
+    RUN_TEST(shouldResolveDegradedOnMqttLossWithWifiUp);
+    RUN_TEST(shouldResolveOperationRunningInV1);
+    RUN_TEST(shouldPublishHeartbeatWithFullEnvelopeAndIndependentFields);
+    RUN_TEST(shouldPublishHeartbeatEvery15SecondsNotFaster);
+    RUN_TEST(shouldNotPublishHeartbeatWhenMqttDisconnected);
+    RUN_TEST(shouldReflectDegradedHealthInHeartbeat);
+    RUN_TEST(shouldBuildOnlineAvailabilityWithUptimeAndCause);
+    RUN_TEST(shouldBuildLwtPayloadOfflineWithoutUptime);
+    RUN_TEST(shouldConsumeDistinctSequencesAcrossPayloadTypes);
+    RUN_TEST(shouldPublishOnlineAvailabilityRetainedOnConnect);
+
 
 
     RUN_TEST(shouldAcceptReadingWhenTemperatureAndHumidityAreValid);
