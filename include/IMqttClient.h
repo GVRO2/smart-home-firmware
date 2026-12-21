@@ -9,6 +9,10 @@ public:
     virtual ~IMqttClient() = default;
 
     virtual bool connected() = 0;
+    virtual void setServerEndpoint(const char* host, int port) {
+        (void)host;
+        (void)port;
+    }
     // username and password are nullptr for an anonymous connection.
     virtual bool connect(const char* clientId, const char* username, const char* password) = 0;
     virtual bool publish(const char* topic, const char* payload) = 0;

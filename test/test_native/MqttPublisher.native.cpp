@@ -15,10 +15,22 @@ MqttPublisher::MqttPublisher(
     : client_(client),
       roomSlug_(roomSlug),
       deviceExternalId_(deviceExternalId),
-      host_(host),
+      host_(host != nullptr ? host : ""),
       port_(port),
       audioCommandTopic_(nullptr),
       lastConnectAttemptAt_(0) {
+}
+
+void MqttPublisher::setBrokerEndpoint(const char* host, int port) {
+    host_ = (host != nullptr) ? host : "";
+    port_ = port;
+    client_.setServerEndpoint(host_.c_str(), port_);
+}
+
+bool MqttPublisher::connectToEndpoint(const char* host, int port) {
+    setBrokerEndpoint(host, port);
+    connectInternal();
+    return client_.connected();
 }
 
 void MqttPublisher::connect() {

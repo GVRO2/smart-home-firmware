@@ -8,3 +8,4 @@ ADRs registram decisoes duradouras do firmware. Relatorios temporarios podem exp
 - ADR-0002: MQTT payload contract.
 - ADR-0003: Hardware pinout baseline.
 - ADR-0006: MQTT authentication.
+- ADR-0007: MQTT LAN broker auto-discovery.

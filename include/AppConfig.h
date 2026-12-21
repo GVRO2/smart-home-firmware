@@ -10,6 +10,13 @@ constexpr uint16_t MQTT_PACKET_BUFFER_SIZE = 1024;
 // Para uso real, prefira 30000 ms para reduzir tráfego e leituras
 // desnecessárias.
 
+// ---- Descoberta automatica do broker MQTT na sub-rede /24 (ADR-0007) ----
+constexpr bool MQTT_BROKER_AUTO_DISCOVERY_ENABLED = true;
+constexpr uint8_t MQTT_DISCOVERY_BATCH_SIZE = 6;
+constexpr unsigned int MQTT_DISCOVERY_TCP_TIMEOUT_MS = 60;
+constexpr unsigned int MQTT_DISCOVERY_HANDSHAKE_TIMEOUT_MS = 150;
+constexpr unsigned long MQTT_DISCOVERY_RETRY_COOLDOWN_MS = 10000;
+
 constexpr int HEARTBEAT_LED_PIN = 2;
 constexpr unsigned long HEARTBEAT_INTERVAL_MS = 1000;
 

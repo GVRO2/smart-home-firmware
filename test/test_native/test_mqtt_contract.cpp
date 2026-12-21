@@ -1189,6 +1189,18 @@ void shouldAllowEverythingOutsideQuietWhenTimeKnown();
 void shouldSuppressLowPriorityWhenTimeUnknown();
 void shouldHaveCooldownsPerSdd();
 
+// ---- MQTT LAN broker discovery tests (test_mqtt_discovery.cpp) ----
+void shouldBuildAnonymousMqttProbeWithoutCredentials();
+void shouldAcceptValidMqttProbeConnackAndRejectNonMqttBytes();
+void shouldValidatePrivateSlash24SubnetsAndRejectPublicOrWideMasks();
+void shouldScanSlash24InBatchesSkipSelfIpAndResolveSingleBroker();
+void shouldFailClosedWithoutConnectingWhenMultipleBrokersRespondOnSubnet();
+void shouldFallbackFromStaleConfiguredIpToSubnetScanAndPersistNewHost();
+void shouldConnectDirectlyViaCachedNvsHostBeforeScanningWhenConfiguredIpIsStale();
+void shouldSupportAutoTokenWithoutTryingLiteralConfiguredHost();
+void shouldNotPersistDiscoveredHostWhenAuthenticatedConnectFails();
+void shouldRespectRetryCooldownAndDisableScanWhenAutoDiscoveryFlagIsFalse();
+
 int main(int argc, char** argv) {
     UNITY_BEGIN();
     RUN_TEST(shouldAcceptReadingWhenTemperatureAndHumidityAreValid);
@@ -1362,5 +1374,15 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldAllowEverythingOutsideQuietWhenTimeKnown);
     RUN_TEST(shouldSuppressLowPriorityWhenTimeUnknown);
     RUN_TEST(shouldHaveCooldownsPerSdd);
+    RUN_TEST(shouldBuildAnonymousMqttProbeWithoutCredentials);
+    RUN_TEST(shouldAcceptValidMqttProbeConnackAndRejectNonMqttBytes);
+    RUN_TEST(shouldValidatePrivateSlash24SubnetsAndRejectPublicOrWideMasks);
+    RUN_TEST(shouldScanSlash24InBatchesSkipSelfIpAndResolveSingleBroker);
+    RUN_TEST(shouldFailClosedWithoutConnectingWhenMultipleBrokersRespondOnSubnet);
+    RUN_TEST(shouldFallbackFromStaleConfiguredIpToSubnetScanAndPersistNewHost);
+    RUN_TEST(shouldConnectDirectlyViaCachedNvsHostBeforeScanningWhenConfiguredIpIsStale);
+    RUN_TEST(shouldSupportAutoTokenWithoutTryingLiteralConfiguredHost);
+    RUN_TEST(shouldNotPersistDiscoveredHostWhenAuthenticatedConnectFails);
+    RUN_TEST(shouldRespectRetryCooldownAndDisableScanWhenAutoDiscoveryFlagIsFalse);
     return UNITY_END();
 }

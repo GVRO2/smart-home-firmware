@@ -11,6 +11,7 @@ public:
     void ensureConnected();
     bool isConnected() const;
     String getLocalIpAddress();
+    String getSubnetMask();
 
 private:
     void connectInternal();

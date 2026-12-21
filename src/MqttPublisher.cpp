@@ -21,10 +21,22 @@ MqttPublisher::MqttPublisher(
     : client_(client),
       roomSlug_(roomSlug),
       deviceExternalId_(deviceExternalId),
-      host_(host),
+      host_(host != nullptr ? host : ""),
       port_(port),
       audioCommandTopic_(nullptr),
       lastConnectAttemptAt_(0) {
+}
+
+void MqttPublisher::setBrokerEndpoint(const char* host, int port) {
+    host_ = (host != nullptr) ? host : "";
+    port_ = port;
+    client_.setServerEndpoint(host_.c_str(), port_);
+}
+
+bool MqttPublisher::connectToEndpoint(const char* host, int port) {
+    setBrokerEndpoint(host, port);
+    connectInternal();
+    return client_.connected();
 }
 
 void MqttPublisher::connect() {
@@ -83,7 +95,7 @@ bool MqttPublisher::publishEnvironment(const EnvironmentReading& reading, const 
     }
 
     Serial.print("[MQTT] connected=true host=");
-    Serial.print(host_);
+    Serial.print(host_.c_str());
     Serial.print(" port=");
     Serial.println(port_);
 
@@ -141,7 +153,7 @@ void MqttPublisher::connectInternal() {
     }
 
     Serial.print("[MQTT] connect_attempt host=");
-    Serial.print(host_);
+    Serial.print(host_.c_str());
     Serial.print(" port=");
     Serial.print(port_);
     Serial.print(" clientId=");
@@ -165,7 +177,7 @@ void MqttPublisher::connectInternal() {
         Serial.print("[MQTT] connect_failed state=");
         Serial.println(client_.state());
         Serial.print("[MQTT] connect_failed host=");
-        Serial.print(host_);
+        Serial.print(host_.c_str());
         Serial.print(" port=");
         Serial.println(port_);
     }

@@ -11,10 +11,13 @@
 #include "GpioPresenceSensor.h"
 #include "I2sAudioOutputDriver.h"
 #include "KnownWifiNetworkProvider.h"
+#include "LwipMqttBrokerProber.h"
+#include "MqttBrokerDiscovery.h"
 #include "MqttMessageBuilder.h"
 #include "MqttCredentials.h"
 #include "MqttPublisher.h"
 #include "NetworkAddressProvider.h"
+#include "NvsMqttBrokerHostStore.h"
 #include "PubSubMqttClientAdapter.h"
 #include "Co2Reading.h"
 #include "Scd40Co2Sensor.h"
@@ -53,6 +56,35 @@ GpioPresenceSensor radarSensor(RADAR_MOTION_SENSOR_PIN);
 Scd40Co2Sensor co2Sensor(SCD40_I2C_ADDRESS, Wire);
 PubSubMqttClientAdapter mqttClient(MQTT_HOST_VALUE, MQTT_PORT_VALUE);
 MqttPublisher mqttPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL_ID, MQTT_HOST_VALUE, MQTT_PORT_VALUE);
+
+class MqttPublisherEndpointConnector final : public IMqttEndpointConnector {
+public:
+    MqttPublisherEndpointConnector(IMqttClient& client, MqttPublisher& publisher)
+        : client_(client), publisher_(publisher) {}
+
+    bool isConnected() override {
+        return client_.connected();
+    }
+
+    bool tryConnectEndpoint(const char* host, int port) override {
+        return publisher_.connectToEndpoint(host, port);
+    }
+
+private:
+    IMqttClient& client_;
+    MqttPublisher& publisher_;
+};
+
+LwipMqttBrokerProber mqttBrokerProber(MQTT_DISCOVERY_TCP_TIMEOUT_MS, MQTT_DISCOVERY_HANDSHAKE_TIMEOUT_MS);
+NvsMqttBrokerHostStore mqttBrokerHostStore;
+MqttPublisherEndpointConnector mqttEndpointConnector(mqttClient, mqttPublisher);
+MqttDiscoveryCoordinator mqttDiscoveryCoordinator(
+    MQTT_HOST_VALUE,
+    MQTT_PORT_VALUE,
+    MQTT_BROKER_AUTO_DISCOVERY_ENABLED,
+    MQTT_DISCOVERY_BATCH_SIZE,
+    MQTT_DISCOVERY_RETRY_COOLDOWN_MS
+);
 AudioCommandParser audioCommandParser;
 I2sAudioOutputDriver audioOutputDriver;
 AudioStatusPublisher audioStatusPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL_ID);
@@ -111,6 +143,8 @@ void logBootConfig() {
     Serial.println(MQTT_HOST_VALUE);
     Serial.print("[CONFIG] mqttPort=");
     Serial.println(MQTT_PORT_VALUE);
+    Serial.print("[CONFIG] mqttAutoDiscovery=");
+    Serial.println(MQTT_BROKER_AUTO_DISCOVERY_ENABLED ? "enabled" : "disabled");
     Serial.print("[CONFIG] mqttAuth=");
     Serial.println(hasMqttCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE) ? "password" : "anonymous");
     Serial.print("[CONFIG] mqttPacketBufferSize=");
@@ -547,7 +581,64 @@ void loop() {
 
     timeProvider.ensureSynced();
 
-    mqttPublisher.ensureConnected();
+    if (wifiConnected) {
+        String localIp = wifiConnection.getLocalIpAddress();
+        String subnetMask = wifiConnection.getSubnetMask();
+        MqttCoordinatorEvent discoveryEvent = mqttDiscoveryCoordinator.tick(
+            true,
+            localIp.c_str(),
+            subnetMask.c_str(),
+            now,
+            mqttEndpointConnector,
+            mqttBrokerProber,
+            mqttBrokerHostStore
+        );
+        switch (discoveryEvent) {
+            case MqttCoordinatorEvent::ConnectedCached:
+                Serial.print("[MQTT_SCAN] status=connected_cached host=");
+                Serial.println(mqttDiscoveryCoordinator.activeHost().c_str());
+                break;
+            case MqttCoordinatorEvent::ScanStarted:
+                Serial.print("[MQTT_SCAN] status=started localIp=");
+                Serial.print(localIp);
+                Serial.print(" mask=");
+                Serial.print(subnetMask);
+                Serial.print(" port=");
+                Serial.println(MQTT_PORT_VALUE);
+                break;
+            case MqttCoordinatorEvent::ConnectedDiscovered:
+                Serial.print("[MQTT_SCAN] status=connected_discovered host=");
+                Serial.println(mqttDiscoveryCoordinator.activeHost().c_str());
+                break;
+            case MqttCoordinatorEvent::DiscoveredConnectFailed:
+                Serial.print("[MQTT_SCAN] status=discovered_connect_failed host=");
+                Serial.println(mqttDiscoveryCoordinator.lastDiscoveredHost().c_str());
+                break;
+            case MqttCoordinatorEvent::ScanFinishedNotFound:
+                Serial.println("[MQTT_SCAN] status=not_found");
+                break;
+            case MqttCoordinatorEvent::ScanFinishedAmbiguous:
+                Serial.print("[MQTT_SCAN] status=ambiguous_multiple_brokers count=");
+                Serial.println(static_cast<unsigned>(mqttDiscoveryCoordinator.lastCandidateCount()));
+                break;
+            case MqttCoordinatorEvent::ScanRejectedInvalidSubnet:
+                Serial.println("[MQTT_SCAN] status=rejected_invalid_subnet");
+                break;
+            default:
+                break;
+        }
+    } else {
+        mqttDiscoveryCoordinator.tick(
+            false,
+            "",
+            "",
+            now,
+            mqttEndpointConnector,
+            mqttBrokerProber,
+            mqttBrokerHostStore
+        );
+    }
+
     bool mqttConnected = mqttClient.connected();
     if (mqttConnected && !mqttWasConnected) {
         beginStatusBlink(3);

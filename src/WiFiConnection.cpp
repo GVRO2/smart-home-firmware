@@ -49,6 +49,21 @@ String WiFiConnection::getLocalIpAddress() {
     return ipString;
 }
 
+String WiFiConnection::getSubnetMask() {
+    if (!isConnected()) {
+        return "";
+    }
+
+    IPAddress mask = WiFi.subnetMask();
+    String maskString = mask.toString();
+
+    if (maskString == "0.0.0.0" || maskString.isEmpty()) {
+        return "";
+    }
+
+    return maskString;
+}
+
 void WiFiConnection::connectInternal() {
     lastConnectAttemptAt_ = millis();
 

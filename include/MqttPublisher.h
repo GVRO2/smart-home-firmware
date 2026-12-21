@@ -19,6 +19,9 @@ public:
     void connect() override;
     void ensureConnected() override;
     void loop() override;
+    void setBrokerEndpoint(const char* host, int port);
+    bool connectToEndpoint(const char* host, int port);
+    const char* currentHost() const { return host_.c_str(); }
     void setAudioCommandTopic(const char* topic);
     // Both values must be non-empty to be used; otherwise the connection is anonymous.
     void setCredentials(const char* username, const char* password);
@@ -32,7 +35,7 @@ private:
     IMqttClient& client_;
     const char* roomSlug_;
     const char* deviceExternalId_;
-    const char* host_;
+    std::string host_;
     int port_;
     const char* audioCommandTopic_;
     const char* username_ = nullptr;

@@ -3,13 +3,22 @@
 #include "AppConfig.h"
 
 PubSubMqttClientAdapter::PubSubMqttClientAdapter(const char* host, int port)
-    : wifiClient_(), client_(wifiClient_) {
+    : host_(host != nullptr ? host : ""),
+      port_(port),
+      wifiClient_(),
+      client_(wifiClient_) {
     client_.setBufferSize(MQTT_PACKET_BUFFER_SIZE);
-    client_.setServer(host, port);
+    client_.setServer(host_.c_str(), static_cast<uint16_t>(port_));
 }
 
 bool PubSubMqttClientAdapter::connected() {
     return client_.connected();
+}
+
+void PubSubMqttClientAdapter::setServerEndpoint(const char* host, int port) {
+    host_ = (host != nullptr) ? host : "";
+    port_ = port;
+    client_.setServer(host_.c_str(), static_cast<uint16_t>(port_));
 }
 
 bool PubSubMqttClientAdapter::connect(const char* clientId, const char* username, const char* password) {
