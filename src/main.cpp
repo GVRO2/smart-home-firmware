@@ -11,6 +11,9 @@
 #include "GpioPresenceSensor.h"
 #include "HeapUsageMonitor.h"
 #include "I2sAudioOutputDriver.h"
+#include "diagnostics/DiagnosticLogger.h"
+#include "diagnostics/MqttLogSink.h"
+#include "diagnostics/SerialLogSink.h"
 #include "identity/BootIdentity.h"
 #include "identity/DeviceIdentity.h"
 #include "identity/FirmwareIdentity.h"
@@ -87,6 +90,13 @@ private:
 LwipMqttBrokerProber mqttBrokerProber(MQTT_DISCOVERY_TCP_TIMEOUT_MS, MQTT_DISCOVERY_HANDSHAKE_TIMEOUT_MS);
 NvsMqttBrokerHostStore mqttBrokerHostStore;
 MqttPublisherEndpointConnector mqttEndpointConnector(mqttClient, mqttPublisher);
+
+static uint32_t uptimeMillis() {
+    return static_cast<uint32_t>(millis());
+}
+DiagnosticLogger diagnosticLogger(deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
+SerialLogSink serialLogSink;
+MqttLogSink mqttLogSink(mqttClient);
 MqttDiscoveryCoordinator mqttDiscoveryCoordinator(
     MQTT_HOST_VALUE,
     MQTT_PORT_VALUE,
@@ -500,6 +510,8 @@ void setup() {
     Serial.println("[BOOT] firmware_start");
     Serial.println("[BOOT] config_loaded");
     heapUsageMonitor.begin();
+    diagnosticLogger.addSink(&serialLogSink);
+    diagnosticLogger.addSink(&mqttLogSink);
     Serial.print("[BOOT] bootId=");
     Serial.print(bootIdentity.bootId().c_str());
     Serial.print(" firmwareVersion=");
@@ -665,11 +677,21 @@ void loop() {
     mqttPublisher.loop();
     audioPlaybackService.loop(std::string(timeProvider.nowIsoUtc().c_str()), now);
     heapUsageMonitor.loop(now, wifiConnected, mqttClient.connected(), audioPlaybackService.isPlaying());
+    diagnosticLogger.setTimeSynchronized(timeProvider.isReady(), std::string(timeProvider.nowIsoUtc().c_str()));
+    diagnosticLogger.loopDrain(2);
 
     // ---- Node status snapshot for indicators and display ----
     if (!bootCompleted && (firstMqttConnectionSeen || now >= BOOT_COMPLETION_TIMEOUT_MS)) {
         bootCompleted = true;
         Serial.println("[BOOT] boot_completed");
+        {
+            DiagnosticEvent event;
+            event.component = "boot";
+            event.level = DiagnosticLevel::Info;
+            event.code = "boot_completed";
+            event.message = "boot sequence finished";
+            diagnosticLogger.record(event);
+        }
     }
     nodeStatus.booting = !bootCompleted;
     nodeStatus.wifiConnected = wifiConnected;

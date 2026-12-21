@@ -1209,6 +1209,21 @@ void shouldRestartSequenceOnNewBoot();
 void shouldExposeStableDeviceIdentityWithoutSecrets();
 void shouldExposeNonEmptyFirmwareVersion();
 void shouldNotEmbedCommitIdWhenBuildFlagIsAbsent();
+void shouldSerializeEventWithFullV2Envelope();
+void shouldIncrementSequenceAcrossDrainedEvents();
+void shouldRouteByLevelToErrorsOrLogsTopic();
+void shouldRedactSecretsFromEventMessageBeforeFanOut();
+void shouldNotLeakSecretsThroughComponentOrCode();
+void shouldDropAndCountWhenQueueIsFull();
+void shouldCountMqttSinkFailureLocallyWithoutRecursionOrBlocking();
+void shouldMergeRepeatedEventsIntoRepeatCount();
+void shouldNotMergeEventsWithDifferentCodesOrLevels();
+void shouldTruncateOversizedMessageToFit512BytePayload();
+void shouldDrainAtMostMaxRecordsPerLoopPass();
+void shouldIncludeOccurredAtOnlyWhenTimeSynchronized();
+void shouldFanOutSingleEventToAllRegisteredSinks();
+void shouldNeverProducePayloadLargerThan512BytesWithMaximalFields();
+
 
 int main(int argc, char** argv) {
     UNITY_BEGIN();
@@ -1220,6 +1235,21 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldExposeStableDeviceIdentityWithoutSecrets);
     RUN_TEST(shouldExposeNonEmptyFirmwareVersion);
     RUN_TEST(shouldNotEmbedCommitIdWhenBuildFlagIsAbsent);
+    RUN_TEST(shouldSerializeEventWithFullV2Envelope);
+    RUN_TEST(shouldIncrementSequenceAcrossDrainedEvents);
+    RUN_TEST(shouldRouteByLevelToErrorsOrLogsTopic);
+    RUN_TEST(shouldRedactSecretsFromEventMessageBeforeFanOut);
+    RUN_TEST(shouldNotLeakSecretsThroughComponentOrCode);
+    RUN_TEST(shouldDropAndCountWhenQueueIsFull);
+    RUN_TEST(shouldCountMqttSinkFailureLocallyWithoutRecursionOrBlocking);
+    RUN_TEST(shouldMergeRepeatedEventsIntoRepeatCount);
+    RUN_TEST(shouldNotMergeEventsWithDifferentCodesOrLevels);
+    RUN_TEST(shouldTruncateOversizedMessageToFit512BytePayload);
+    RUN_TEST(shouldDrainAtMostMaxRecordsPerLoopPass);
+    RUN_TEST(shouldIncludeOccurredAtOnlyWhenTimeSynchronized);
+    RUN_TEST(shouldFanOutSingleEventToAllRegisteredSinks);
+    RUN_TEST(shouldNeverProducePayloadLargerThan512BytesWithMaximalFields);
+
     RUN_TEST(shouldAcceptReadingWhenTemperatureAndHumidityAreValid);
     RUN_TEST(shouldAcceptReadingWhenOnlyTemperatureIsValid);
     RUN_TEST(shouldAcceptReadingWhenOnlyHumidityIsValid);
