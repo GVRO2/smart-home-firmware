@@ -19,7 +19,8 @@ namespace connectivity {
 
 inline void writeEnvelope(JsonDocument& doc, const DeviceIdentity& device,
                           const FirmwareIdentity& firmware, BootIdentity& boot,
-                          uint32_t uptimeMs, bool includeUptime) {
+                          uint32_t uptimeMs, bool includeUptime,
+                          bool timeSynchronized = false) {
     doc["schemaVersion"] = "2.0";
     doc["deviceId"] = device.deviceId();
     doc["room"] = device.room();
@@ -32,7 +33,7 @@ inline void writeEnvelope(JsonDocument& doc, const DeviceIdentity& device,
     if (firmware.hasCommitId()) {
         doc["commitId"] = firmware.commitId();
     }
-    doc["timeSynchronized"] = false;
+    doc["timeSynchronized"] = timeSynchronized;
     doc["replay"] = false;
 }
 

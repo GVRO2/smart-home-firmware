@@ -8,6 +8,7 @@
 #include "connectivity/DeviceHealthResolver.h"
 #include "connectivity/HeartbeatPublisher.h"
 #include "connectivity/ReconnectBackoff.h"
+#include "diagnostics/ConnectivityEventTracker.h"
 #include "IMqttClient.h"
 #include "identity/BootIdentity.h"
 #include "identity/DeviceIdentity.h"
@@ -30,13 +31,15 @@ public:
     std::string lastRetainedTopic;
     std::string lastRetainedPayload;
 
+    bool publishResult = true;
+
     bool connected() override { return connectedValue; }
     bool connect(const char*, const char*, const char*) override { return true; }
     bool publish(const char* topic, const char* payload) override {
         ++publishCalls;
         lastTopic = topic;
         lastPayload = payload;
-        return true;
+        return publishResult;
     }
     bool publishRetained(const char* topic, const char* payload) override {
         ++retainedPublishCalls;
@@ -190,6 +193,125 @@ void shouldReflectDegradedHealthInHeartbeat() {
     JsonDocument doc;
     parseConnectivityJson(mqtt.lastPayload, doc);
     TEST_ASSERT_EQUAL_STRING("DEGRADED", doc["health"].as<const char*>());
+}
+
+void shouldSuppressImmediateRetryAfterFailedHeartbeatPublish() {
+    IdentityFixture ids;
+    SpyMqttClient mqtt;
+    mqtt.publishResult = false;  // publish reports failure (bytes may still leak on the wire)
+    connectivity::HeartbeatPublisher heartbeat(ids.device, ids.firmware, ids.boot, &supervisionUptime);
+    connectivity::HealthInputs inputs;
+
+    heartbeat.loop(15000, mqtt, inputs);
+    TEST_ASSERT_EQUAL(1, mqtt.publishCalls);  // first attempt made
+    // Rapid loop iterations must NOT retry immediately — this is what caused
+    // the duplicate initial heartbeat observed in the T9 physical rehearsal.
+    heartbeat.loop(16200, mqtt, inputs);
+    heartbeat.loop(17400, mqtt, inputs);
+    heartbeat.loop(19999, mqtt, inputs);
+    TEST_ASSERT_EQUAL(1, mqtt.publishCalls);  // still suppressed
+    heartbeat.loop(20000, mqtt, inputs);
+    TEST_ASSERT_EQUAL(2, mqtt.publishCalls);  // retry allowed after suppression window
+}
+
+void shouldResumeNormalCadenceAfterSuccessfulHeartbeatRetry() {
+    IdentityFixture ids;
+    SpyMqttClient mqtt;
+    connectivity::HeartbeatPublisher heartbeat(ids.device, ids.firmware, ids.boot, &supervisionUptime);
+    connectivity::HealthInputs inputs;
+
+    mqtt.publishResult = false;
+    heartbeat.loop(15000, mqtt, inputs);
+    TEST_ASSERT_EQUAL(1, mqtt.publishCalls);
+    mqtt.publishResult = true;
+    heartbeat.loop(20000, mqtt, inputs);
+    TEST_ASSERT_EQUAL(2, mqtt.publishCalls);  // retry succeeds
+    // From here the normal 15 s cadence is anchored at the success, not before.
+    heartbeat.loop(34999, mqtt, inputs);
+    TEST_ASSERT_EQUAL(2, mqtt.publishCalls);
+    heartbeat.loop(35000, mqtt, inputs);
+    TEST_ASSERT_EQUAL(3, mqtt.publishCalls);
+}
+
+void shouldReportTimeSynchronizedFalseBeforeNtpSync() {
+    IdentityFixture ids;
+    SpyMqttClient mqtt;
+    connectivity::HeartbeatPublisher heartbeat(ids.device, ids.firmware, ids.boot, &supervisionUptime);
+    connectivity::HealthInputs inputs;
+
+    heartbeat.loop(1000, mqtt, inputs);
+    JsonDocument doc;
+    parseConnectivityJson(mqtt.lastPayload, doc);
+    TEST_ASSERT_FALSE(doc["timeSynchronized"].as<bool>());
+}
+
+void shouldReportTimeSynchronizedTrueAfterNtpSync() {
+    IdentityFixture ids;
+    SpyMqttClient mqtt;
+    connectivity::HeartbeatPublisher heartbeat(ids.device, ids.firmware, ids.boot, &supervisionUptime);
+    connectivity::HealthInputs inputs;
+
+    heartbeat.setTimeSynchronized(true);
+    heartbeat.loop(1000, mqtt, inputs);
+    JsonDocument doc;
+    parseConnectivityJson(mqtt.lastPayload, doc);
+    TEST_ASSERT_TRUE(doc["timeSynchronized"].as<bool>());
+}
+
+// ---------- ConnectivityEventTracker ----------
+
+void shouldNotEmitOnFirstWifiObservation() {
+    DiagnosticEvent event;
+    diagnostics::ConnectivityEventTracker trackerUp;
+    TEST_ASSERT_FALSE(trackerUp.trackWifi(true, event));
+    diagnostics::ConnectivityEventTracker trackerDown;
+    TEST_ASSERT_FALSE(trackerDown.trackWifi(false, event));
+}
+
+void shouldEmitWifiConnectedAndDisconnectedOnTransitions() {
+    diagnostics::ConnectivityEventTracker tracker;
+    DiagnosticEvent event;
+    tracker.trackWifi(true, event);  // first observation: silent
+
+    TEST_ASSERT_FALSE(tracker.trackWifi(true, event));  // steady: silent
+    TEST_ASSERT_TRUE(tracker.trackWifi(false, event));  // drop
+    TEST_ASSERT_EQUAL_STRING("connectivity", event.component.c_str());
+    TEST_ASSERT_EQUAL_STRING("wifi_disconnected", event.code.c_str());
+    TEST_ASSERT_TRUE(event.level == DiagnosticLevel::Warn);
+    TEST_ASSERT_TRUE(tracker.trackWifi(true, event));   // regain
+    TEST_ASSERT_EQUAL_STRING("wifi_connected", event.code.c_str());
+    TEST_ASSERT_TRUE(event.level == DiagnosticLevel::Info);
+}
+
+void shouldEmitMqttDisconnectedWithErrno() {
+    diagnostics::ConnectivityEventTracker tracker;
+    DiagnosticEvent event;
+    tracker.trackMqtt(true, 0, event);  // first observation: silent
+
+    TEST_ASSERT_TRUE(tracker.trackMqtt(false, -3, event));  // connection lost
+    TEST_ASSERT_EQUAL_STRING("mqtt_disconnected", event.code.c_str());
+    TEST_ASSERT_TRUE(event.level == DiagnosticLevel::Warn);
+    // The errno must be visible in the message for remote debugging.
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, event.message.find("-3"));
+    TEST_ASSERT_TRUE(tracker.trackMqtt(true, 0, event));
+    TEST_ASSERT_EQUAL_STRING("mqtt_connected", event.code.c_str());
+    TEST_ASSERT_TRUE(event.level == DiagnosticLevel::Info);
+}
+
+void shouldBuildSensorTransitionEventWithStates() {
+    DiagnosticEvent event = diagnostics::buildSensorTransitionEvent("scd40", "HEALTHY", "DEGRADED");
+    TEST_ASSERT_EQUAL_STRING("sensor/scd40", event.component.c_str());
+    TEST_ASSERT_EQUAL_STRING("state_transition", event.code.c_str());
+    TEST_ASSERT_TRUE(event.level == DiagnosticLevel::Warn);
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, event.message.find("HEALTHY"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, event.message.find("DEGRADED"));
+}
+
+void shouldEscalateSensorTransitionToErrorWhenFailed() {
+    DiagnosticEvent event = diagnostics::buildSensorTransitionEvent("scd40", "RECOVERING", "FAILED");
+    TEST_ASSERT_TRUE(event.level == DiagnosticLevel::Error);
+    DiagnosticEvent ok = diagnostics::buildSensorTransitionEvent("scd40", "DEGRADED", "HEALTHY");
+    TEST_ASSERT_TRUE(ok.level == DiagnosticLevel::Info);
 }
 
 // ---------- AvailabilityPublisher ----------

@@ -60,8 +60,10 @@ public:
 
     State state() const { return state_; }
 
-    const char* stateName() const {
-        switch (state_) {
+    const char* stateName() const { return stateNameFor(state_); }
+
+    static const char* stateNameFor(State state) {
+        switch (state) {
             case State::Initializing: return "INITIALIZING";
             case State::Healthy:      return "HEALTHY";
             case State::Degraded:     return "DEGRADED";

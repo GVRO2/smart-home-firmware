@@ -14,6 +14,7 @@
 #include "connectivity/AvailabilityPublisher.h"
 #include "connectivity/DeviceHealthResolver.h"
 #include "connectivity/HeartbeatPublisher.h"
+#include "diagnostics/ConnectivityEventTracker.h"
 #include "diagnostics/DiagnosticLogger.h"
 #include "diagnostics/DiagnosticRingBuffer.h"
 #include "diagnostics/MqttLogSink.h"
@@ -150,6 +151,7 @@ unsigned long lastHeartbeatAt = 0;
 bool heartbeatLedState = false;
 bool wifiWasConnected = false;
 bool mqttWasConnected = false;
+diagnostics::ConnectivityEventTracker connectivityEventTracker;
 
 int statusBlinkRemainingToggles = 0;
 bool statusBlinkActive = false;
@@ -637,6 +639,12 @@ void loop() {
         String ipAddress = wifiConnection.getLocalIpAddress();
         mqttPublisher.setLocalIpAddress(std::string(ipAddress.c_str()));
     }
+    {
+        DiagnosticEvent connectivityEvent;
+        if (connectivityEventTracker.trackWifi(wifiConnected, connectivityEvent)) {
+            diagnosticLogger.record(connectivityEvent);
+        }
+    }
     wifiWasConnected = wifiConnected;
 
     timeProvider.ensureSynced();
@@ -705,6 +713,12 @@ void loop() {
         firstMqttConnectionSeen = true;
         connectivity::publishOnlineAvailability(mqttClient, deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
     }
+    {
+        DiagnosticEvent connectivityEvent;
+        if (connectivityEventTracker.trackMqtt(mqttConnected, mqttClient.state(), connectivityEvent)) {
+            diagnosticLogger.record(connectivityEvent);
+        }
+    }
     mqttWasConnected = mqttConnected;
 
     mqttPublisher.loop();
@@ -721,6 +735,7 @@ void loop() {
         healthInputs.wifiConnected = wifiConnected;
         healthInputs.mqttConnected = mqttConnected;
         healthInputs.sensorFault = nodeStatus.sensorFault;
+        heartbeatPublisher.setTimeSynchronized(timeProvider.isReady());
         heartbeatPublisher.loop(now, mqttClient, healthInputs);
         co2HealthReporter.loop(now, mqttClient, co2HealthMonitor, co2Sensor.restartCount());
     }
@@ -813,6 +828,20 @@ void loop() {
             break;
         case sensors::ObservationKind::Neutral:
             break;
+    }
+    {
+        static SensorHealthMonitor::State lastReportedCo2State = SensorHealthMonitor::State::Initializing;
+        static bool co2StateInitialized = false;
+        const SensorHealthMonitor::State currentCo2State = co2HealthMonitor.state();
+        if (!co2StateInitialized) {
+            co2StateInitialized = true;
+            lastReportedCo2State = currentCo2State;
+        } else if (currentCo2State != lastReportedCo2State) {
+            diagnosticLogger.record(diagnostics::buildSensorTransitionEvent(
+                "scd40", co2HealthMonitor.stateNameFor(lastReportedCo2State),
+                co2HealthMonitor.stateName()));
+            lastReportedCo2State = currentCo2State;
+        }
     }
     String measuredAt = timeProvider.nowIsoUtc();
 
