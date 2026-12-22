@@ -14,15 +14,30 @@ namespace sensors {
 
 enum class ObservationKind { Valid, Neutral, Error, RecoveryAttempt };
 
+// Post-restart measurement window: after a successful idle-restart the first
+// measurement can only exist ~5 s later (same measurement period as at boot).
+// Production evidence (evidence-t8-reflash) showed the boot-only warmup was not
+// enough: without a post-restart window every restart convicted itself
+// instantly, burning the recovery budget before the first measurement was even
+// possible — a RECOVERING<->FAILED flip-flop. The caller tracks the timestamp of
+// the last successful restart observation and passes restartUptimeMs +
+// kScd40PostRestartMeasurementWindowMs as suppressUntilUptimeMs. A FAILED
+// restart must not open a window: the sensor was never actually restarted.
+constexpr uint32_t kScd40PostRestartMeasurementWindowMs = 6000;
+
 inline ObservationKind classifyScd40Read(bool valid, const char* reason,
-                                         uint32_t uptimeMs, uint32_t warmupEndUptimeMs) {
+                                         uint32_t uptimeMs, uint32_t warmupEndUptimeMs,
+                                         uint32_t suppressUntilUptimeMs = 0) {
     if (valid) return ObservationKind::Valid;
     if (reason == nullptr) return ObservationKind::Error;
     if (std::strcmp(reason, "sensor_was_idle_restarted") == 0) {
         return ObservationKind::RecoveryAttempt;
     }
-    if (std::strcmp(reason, "data_not_ready") == 0 && uptimeMs < warmupEndUptimeMs) {
-        return ObservationKind::Neutral;
+    if (std::strcmp(reason, "data_not_ready") == 0) {
+        if (uptimeMs < warmupEndUptimeMs) return ObservationKind::Neutral;
+        if (suppressUntilUptimeMs != 0 && uptimeMs < suppressUntilUptimeMs) {
+            return ObservationKind::Neutral;
+        }
     }
     return ObservationKind::Error;
 }

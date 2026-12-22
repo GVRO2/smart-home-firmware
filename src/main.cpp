@@ -779,8 +779,12 @@ void loop() {
     // Warmup suppression covers only the initial boot window; post-restart
     // data_not_ready is real evidence and flows through RECOVERING accounting.
     constexpr uint32_t SCD40_WARMUP_END_UPTIME_MS = 12000;
-    switch (sensors::classifyScd40Read(co2Measurement.isValid, co2Measurement.reason,
-                                       static_cast<uint32_t>(now), SCD40_WARMUP_END_UPTIME_MS)) {
+    static uint32_t scd40PostRestartSuppressUntilMs = 0;
+    const sensors::ObservationKind scd40Kind =
+        sensors::classifyScd40Read(co2Measurement.isValid, co2Measurement.reason,
+                                   static_cast<uint32_t>(now), SCD40_WARMUP_END_UPTIME_MS,
+                                   scd40PostRestartSuppressUntilMs);
+    switch (scd40Kind) {
         case sensors::ObservationKind::Valid:
             co2HealthMonitor.observe(true, nullptr, static_cast<uint32_t>(now));
             break;
@@ -789,6 +793,8 @@ void loop() {
             break;
         case sensors::ObservationKind::RecoveryAttempt:
             co2HealthMonitor.noteRecoveryAttempt(static_cast<uint32_t>(now));
+            scd40PostRestartSuppressUntilMs =
+                static_cast<uint32_t>(now) + sensors::kScd40PostRestartMeasurementWindowMs;
             break;
         case sensors::ObservationKind::Neutral:
             break;

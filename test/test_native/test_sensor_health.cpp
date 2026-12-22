@@ -247,3 +247,34 @@ void shouldIncludeCountersAndErrorCodeWhenDegraded() {
     TEST_ASSERT_EQUAL_STRING("crc_mismatch", doc["lastErrorCode"].as<const char*>());
     TEST_ASSERT_EQUAL_UINT32(1000, doc["lastValidUptimeMs"].as<uint32_t>());
 }
+
+// --- T8 follow-up: post-restart measurement window suppression ---
+
+void shouldSuppressDataNotReadyWithinPostRestartWindow() {
+    // after a successful idle-restart the first measurement can only exist
+    // ~5 s later; data_not_ready inside that window is expected, not error
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(sensors::ObservationKind::Neutral),
+        static_cast<int>(sensors::classifyScd40Read(false, "data_not_ready", 100000, 12000, 100000 - 3000 + 6000)));
+}
+
+void shouldNotSuppressDataNotReadyAfterPostRestartWindowExpires() {
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(sensors::ObservationKind::Error),
+        static_cast<int>(sensors::classifyScd40Read(false, "data_not_ready", 100000, 12000, 100000 - 7000 + 6000)));
+}
+
+void shouldNotSuppressDataNotReadyWithoutAnyRestartAfterBootWarmup() {
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(sensors::ObservationKind::Error),
+        static_cast<int>(sensors::classifyScd40Read(false, "data_not_ready", 100000, 12000, 0)));
+}
+
+void shouldKeepValidReadingsValidInsidePostRestartWindow() {
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(sensors::ObservationKind::Valid),
+        static_cast<int>(sensors::classifyScd40Read(true, nullptr, 100000, 12000, 100000)));
+}
+
+void shouldNotSuppressFailedRestartAsWindow() {
+    // a FAILED restart does not start a measurement window: the sensor was
+    // never actually restarted, so data_not_ready remains real evidence
+    TEST_ASSERT_EQUAL_INT(static_cast<int>(sensors::ObservationKind::Error),
+        static_cast<int>(sensors::classifyScd40Read(false, "sensor_was_idle_restart_failed", 100000, 12000, 0)));
+}

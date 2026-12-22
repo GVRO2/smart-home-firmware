@@ -1266,6 +1266,11 @@ void shouldTreatPostWarmupDataNotReadyAsError();
 void shouldTreatValidReadAsValid();
 void shouldTreatIdleRestartAsRecoveryAttempt();
 void shouldPublishSensorHealthOnStateChange();
+void shouldSuppressDataNotReadyWithinPostRestartWindow();
+void shouldNotSuppressDataNotReadyAfterPostRestartWindowExpires();
+void shouldNotSuppressDataNotReadyWithoutAnyRestartAfterBootWarmup();
+void shouldKeepValidReadingsValidInsidePostRestartWindow();
+void shouldNotSuppressFailedRestartAsWindow();
 void shouldNotRepublishUnchangedStateBeforeSummaryWindow();
 void shouldPublishSummaryAtSixtySecondsEvenUnchanged();
 void shouldIncludeCountersAndErrorCodeWhenDegraded();
@@ -1342,6 +1347,11 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldNotRepublishUnchangedStateBeforeSummaryWindow);
     RUN_TEST(shouldPublishSummaryAtSixtySecondsEvenUnchanged);
     RUN_TEST(shouldIncludeCountersAndErrorCodeWhenDegraded);
+    RUN_TEST(shouldSuppressDataNotReadyWithinPostRestartWindow);
+    RUN_TEST(shouldNotSuppressDataNotReadyAfterPostRestartWindowExpires);
+    RUN_TEST(shouldNotSuppressDataNotReadyWithoutAnyRestartAfterBootWarmup);
+    RUN_TEST(shouldKeepValidReadingsValidInsidePostRestartWindow);
+    RUN_TEST(shouldNotSuppressFailedRestartAsWindow);
 
 
 
