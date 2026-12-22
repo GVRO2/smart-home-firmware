@@ -1,11 +1,17 @@
 #include <Arduino.h>
 
 #include "AppConfig.h"
+#include <esp_ota_ops.h>
+
 #include "AudioCommandParser.h"
 #include "AudioConfig.h"
 #include "AudioPlaybackQueue.h"
 #include "AudioPlaybackService.h"
 #include "AudioStatusPublisher.h"
+#include "ota/OtaUpdateService.h"
+#include "ota/Esp32OtaUpdater.h"
+#include "ota/OtaTriggerParser.h"
+#include "ota/IOtaUpdater.h"
 #include "Bh1750LightSensor.h"
 #include "DhtEnvironmentSensor.h"
 #include "GpioPresenceSensor.h"
@@ -132,6 +138,26 @@ AudioStatusPublisher audioStatusPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL
 AudioPlaybackQueue audioPlaybackQueue;
 AudioPlaybackService audioPlaybackService(audioOutputDriver, audioStatusPublisher, audioPlaybackQueue);
 std::string audioCommandTopic = buildAudioCommandTopic(ROOM_SLUG, DEVICE_EXTERNAL_ID);
+
+// OTA (NDC-12/13): updater de hardware + servico orquestrador. O target usa o
+// DEVICE_EXTERNAL_ID como identidade do artefato — uma imagem so e aceita se
+// foi publicada para ESTE device, nao para outro com hardware igual.
+Esp32OtaUpdater esp32OtaUpdater;
+OtaUpdateService otaUpdateService([] {
+    OtaUpdateService::Config config;
+    config.deviceTarget = DEVICE_EXTERNAL_ID;
+    config.currentVersion = FIRMWARE_VERSION_VALUE;
+    config.maxImageBytes = 0x1F0000;  // slot OTA de partitions_ota.csv
+    config.cooldownMs = 60000;
+    config.confirmTimeoutMs = 120000;
+    return config;
+}());
+std::string otaCommandTopic = "home/" + std::string(ROOM_SLUG) + "/" + DEVICE_EXTERNAL_ID + "/ota/command";
+// Estado de rollback pendente detectado no boot: so o firmware recem-gravado
+// via OTA entra neste modo; boots normais nunca passam por aqui.
+bool otaPendingVerify = false;
+bool otaBootConfirmDone = false;
+unsigned long otaBootStartedAt = 0;
 StatusIndicators statusIndicators(RED_LED_PIN, GREEN_LED_PIN);
 NotificationSoundService notificationSoundService;
 DisplayManager displayManager(OLED_I2C_ADDRESS, OLED_I2C_ADDRESS_ALT, OLED_CONTROLLER_SH1106, OLED_CONTRAST, CO2_ALERT_THRESHOLD_PPM, TEMP_ALERT_THRESHOLD_CELSIUS);
@@ -501,6 +527,24 @@ void handleMqttMessage(char* topic, uint8_t* payload, unsigned int length) {
     Serial.print(" length=");
     Serial.println(length);
 
+    // OTA: topico proprio, processado antes do gate de audio. Aceite/rejeicao
+    // viram evento de diagnostico — observabilidade do NDC-12.
+    if (otaCommandTopic == topic) {
+        std::string body = payloadToString(payload, length);
+        OtaUpdateService::TriggerOutcome outcome = otaUpdateService.onTriggerPayload(body, millis());
+        Serial.print("[OTA] trigger=");
+        Serial.print(outcome.accepted ? "accepted" : "rejected");
+        Serial.print(" reason=");
+        Serial.println(outcome.reason);
+        DiagnosticEvent otaEvent;
+        otaEvent.level = outcome.accepted ? DiagnosticLevel::Info : DiagnosticLevel::Warn;
+        otaEvent.code = outcome.accepted ? "ota_trigger_accepted" : "ota_trigger_rejected";
+        otaEvent.component = "ota";
+        otaEvent.message = outcome.reason;
+        diagnosticLogger.record(otaEvent);
+        return;
+    }
+
     if (audioCommandTopic != topic) {
         return;
     }
@@ -623,6 +667,22 @@ void setup() {
     }
     mqttPublisher.setCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE);
     mqttPublisher.setAudioCommandTopic(audioCommandTopic.c_str());
+    mqttPublisher.setOtaCommandTopic(otaCommandTopic.c_str());
+    otaUpdateService.attachUpdater(&esp32OtaUpdater);
+    // Deteccao de rollback pendente: se esta imagem ainda nao foi confirmada
+    // (ESP_OTA_IMG_PENDING_VERIFY), este boot E o teste do firmware novo — o
+    // bootloader reverte para a imagem anterior se nao confirmarmos a tempo.
+    {
+        const esp_partition_t* running = esp_ota_get_running_partition();
+        esp_ota_img_states_t otaState = ESP_OTA_IMG_VALID;
+        if (running != nullptr && esp_ota_get_state_partition(running, &otaState) == ESP_OK) {
+            otaPendingVerify = (otaState == ESP_OTA_IMG_PENDING_VERIFY);
+        }
+        if (otaPendingVerify) {
+            otaBootStartedAt = millis();
+            Serial.println("[OTA] boot=pending_verify aguardando prova de vida");
+        }
+    }
     displayManager.noteBootStep("mqtt configurado");
 }
 
@@ -631,6 +691,54 @@ static uint32_t lastRingReplayMs = 0;
 void loop() {
     unsigned long now = millis();
     processHeartbeat(now);
+
+    // OTA tick: download nao-bloqueante. true = imagem verificada e assinada;
+    // reiniciamos com graciosidade apos publicar o evento — o reboot em si e
+    // o mecanismo de ativacao do firmware novo na particao inativa.
+    if (otaUpdateService.loop(now)) {
+        DiagnosticEvent otaEvent;
+        otaEvent.component = "ota";
+        otaEvent.level = DiagnosticLevel::Info;
+        otaEvent.code = "ota_image_ready_rebooting";
+        otaEvent.message = "verified image written to inactive slot, rebooting";
+        diagnosticLogger.record(otaEvent);
+        Serial.println("[OTA] image_ready — rebooting in 1s");
+        delay(1000);
+        ESP.restart();
+    }
+
+    // Confirmacao de boot do firmware novo (so executa quando este boot veio
+    // de uma gravacao OTA): MQTT conectado = prova de vida suficiente, porque
+    // um firmware que nao conecta nunca mais receberia updates.
+    if (otaPendingVerify && !otaBootConfirmDone) {
+        using Decision = OtaUpdateService::BootConfirmDecision;
+        Decision decision = OtaUpdateService::decideBootConfirm(
+            mqttClient.connected(), now - otaBootStartedAt, 120000);
+        if (decision == Decision::MARK_VALID) {
+            esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
+            otaBootConfirmDone = true;
+            Serial.print("[OTA] boot_confirm=mark_valid err=");
+            Serial.println(static_cast<int>(err));
+            DiagnosticEvent otaEvent;
+            otaEvent.component = "ota";
+            otaEvent.level = err == ESP_OK ? DiagnosticLevel::Info : DiagnosticLevel::Error;
+            otaEvent.code = "ota_boot_confirmed";
+            otaEvent.message = "new firmware confirmed healthy, rollback cancelled";
+            diagnosticLogger.record(otaEvent);
+        } else if (decision == Decision::GIVE_UP) {
+            // Nao marcamos valido e reiniciamos: o bootloader ve a imagem sem
+            // confirmacao e reverte sozinho para a particao anterior.
+            DiagnosticEvent otaEvent;
+            otaEvent.component = "ota";
+            otaEvent.level = DiagnosticLevel::Error;
+            otaEvent.code = "ota_boot_confirm_timeout";
+            otaEvent.message = "mqtt never connected in window, rolling back";
+            diagnosticLogger.record(otaEvent);
+            Serial.println("[OTA] boot_confirm=timeout — reiniciando para rollback");
+            delay(1000);
+            ESP.restart();
+        }
+    }
 
     wifiConnection.ensureConnected();
     bool wifiConnected = wifiConnection.isConnected();

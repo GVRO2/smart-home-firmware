@@ -168,6 +168,29 @@ void shouldBlinkRedSlowlyOnSensorFault();
 void shouldBlinkRedIntermittentlyOnProlongedConnectivityFault();
 void shouldPrioritizeCriticalFaultOverOtherRedStates();
 void shouldKeepRedOffInNormalOperation();
+// OTA core: version, manifest validation, state machine, trigger parser,
+// update service orchestration (test_ota.cpp)
+void shouldParseValidSemver();
+void shouldRejectMalformedVersions();
+void shouldOrderVersionsCorrectly();
+void shouldAcceptValidManifest();
+void shouldRejectTargetMismatch();
+void shouldRejectSameOrOlderVersion();
+void shouldRejectMalformedSha256();
+void shouldRejectNonHttpScheme();
+void shouldRejectOversizedImage();
+void shouldParseValidTriggerPayload();
+void shouldRejectInvalidJsonPayload();
+void shouldRejectOversizedPayload();
+void shouldWalkHappyPathStates();
+void shouldCooldownAfterFailureBeforeAcceptingAgain();
+void shouldRejectIllegalTransitions();
+void shouldAcceptValidTriggerAndStartDownload();
+void shouldRejectTriggerWithStableReason();
+void shouldRejectTriggerWhileBusy();
+void shouldSignalRebootWhenDownloadCompletes();
+void shouldCooldownOnFailureAndRecoverAfterTimeout();
+void shouldDecideBootConfirmCorrectly();
 // Display state machine, face animation, screen content (test_display_logic.cpp)
 void shouldShowBootScreenWhileBooting();
 void shouldStartRotationOnFaceScreen();
@@ -1565,5 +1588,26 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldSupportAutoTokenWithoutTryingLiteralConfiguredHost);
     RUN_TEST(shouldNotPersistDiscoveredHostWhenAuthenticatedConnectFails);
     RUN_TEST(shouldRespectRetryCooldownAndDisableScanWhenAutoDiscoveryFlagIsFalse);
+    RUN_TEST(shouldParseValidSemver);
+    RUN_TEST(shouldRejectMalformedVersions);
+    RUN_TEST(shouldOrderVersionsCorrectly);
+    RUN_TEST(shouldAcceptValidManifest);
+    RUN_TEST(shouldRejectTargetMismatch);
+    RUN_TEST(shouldRejectSameOrOlderVersion);
+    RUN_TEST(shouldRejectMalformedSha256);
+    RUN_TEST(shouldRejectNonHttpScheme);
+    RUN_TEST(shouldRejectOversizedImage);
+    RUN_TEST(shouldParseValidTriggerPayload);
+    RUN_TEST(shouldRejectInvalidJsonPayload);
+    RUN_TEST(shouldRejectOversizedPayload);
+    RUN_TEST(shouldWalkHappyPathStates);
+    RUN_TEST(shouldCooldownAfterFailureBeforeAcceptingAgain);
+    RUN_TEST(shouldRejectIllegalTransitions);
+    RUN_TEST(shouldAcceptValidTriggerAndStartDownload);
+    RUN_TEST(shouldRejectTriggerWithStableReason);
+    RUN_TEST(shouldRejectTriggerWhileBusy);
+    RUN_TEST(shouldSignalRebootWhenDownloadCompletes);
+    RUN_TEST(shouldCooldownOnFailureAndRecoverAfterTimeout);
+    RUN_TEST(shouldDecideBootConfirmCorrectly);
     return UNITY_END();
 }

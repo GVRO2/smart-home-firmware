@@ -1,0 +1,25 @@
+# Layout de partições com OTA A/B para o Nelson Device Core (NDC-12).
+#
+# Flash 4 MB (esp32dev). Medição de 2026-12-22: firmware.bin = 1.044 KiB —
+# cada slot OTA tem 1.984 KiB (0x1F0000), ou seja, o firmware atual usa ~52%
+# do slot e há ~940 KiB de headroom para crescimento. Sem filesystem: o
+# firmware não usa SPIFFS/LittleFS/EEPROM (verificado em src/include).
+#
+# Mapa: bootloader 0x1000, tabela 0x8000 (fixos do ESP32).
+#   nvs      0x9000 +0x4000 -> até 0xD000  (mesma posição do layout padrão)
+#   otadata  0xD000 +0x2000 -> até 0xF000  (obrigatória para OTA)
+#   phy_init 0xF000 +0x1000 -> até 0x10000 (RF calibration, padrão Arduino)
+#   ota_0   0x10000 +0x1F0000 -> até 0x200000
+#   ota_1  0x200000 +0x1F0000 -> até 0x3F0000
+#   livre  0x3F0000..0x400000 (64 KiB) — reservado p/ coredump ou nvs futuro.
+#
+# ATENÇÃO — primeira instalação é física: trocar a tabela de partições exige
+# flash por cabo, e o conteúdo da nvs (host MQTT descoberto) pode se perder se
+# o esptool apagar a região — aceitável: o auto-discovery re-encontra o broker.
+# Depois dessa instalação, todos os updates passam a ser remotos.
+# Name,   Type, SubType, Offset,  Size,     Flags
+nvs,      data, nvs,     0x9000,  0x4000,
+otadata,  data, ota,     0xd000,  0x2000,
+phy_init, data, phy,     0xf000,  0x1000,
+ota_0,    app,  ota_0,   0x10000, 0x1F0000,
+ota_1,    app,  ota_1,   0x200000,0x1F0000,
