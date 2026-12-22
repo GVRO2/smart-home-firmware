@@ -32,7 +32,10 @@
 #include "PubSubMqttClientAdapter.h"
 #include "Co2Reading.h"
 #include "Scd40Co2Sensor.h"
+#include <esp_system.h>
+
 #include "sensors/Scd40ObservationClassifier.h"
+#include "system/ResetTelemetry.h"
 #include "sensors/SensorHealthMonitor.h"
 #include "sensors/SensorHealthReporter.h"
 #include "Secrets.h"
@@ -106,6 +109,12 @@ connectivity::HeartbeatPublisher heartbeatPublisher(deviceIdentity, firmwareIden
 SensorHealthMonitor::Config co2HealthConfig;
 SensorHealthMonitor co2HealthMonitor(co2HealthConfig);
 sensors::SensorHealthReporter co2HealthReporter(deviceIdentity, firmwareIdentity, bootIdentity, "scd40");
+
+// Idea #7 reset telemetry: RTC memory survives all resets except genuine power
+// loss, so the count grows across reboot loops and restarts on power cycle.
+RTC_DATA_ATTR static uint32_t rtcBootCounter = 0;
+static int resetReasonRaw = 0;
+static uint32_t bootCount = 1;
 DiagnosticLogger diagnosticLogger(deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
 SerialLogSink serialLogSink;
 MqttLogSink mqttLogSink(mqttClient, &diagnosticRing);
@@ -513,6 +522,10 @@ void handleMqttMessage(char* topic, uint8_t* payload, unsigned int length) {
 }
 
 void setup() {
+    resetReasonRaw = static_cast<int>(esp_reset_reason());
+    bootCount = resettelemetry::nextBootCount(rtcBootCounter, resetReasonRaw);
+    rtcBootCounter = bootCount;
+
     pinMode(HEARTBEAT_LED_PIN, OUTPUT);
     setHeartbeatLed(false);
 
@@ -716,12 +729,14 @@ void loop() {
     if (!bootCompleted && (firstMqttConnectionSeen || now >= BOOT_COMPLETION_TIMEOUT_MS)) {
         bootCompleted = true;
         Serial.println("[BOOT] boot_completed");
+        Serial.printf("[BOOT] reset_reason=%s bootCount=%u\n",
+                      resettelemetry::causeName(resetReasonRaw), static_cast<unsigned>(bootCount));
         {
             DiagnosticEvent event;
             event.component = "boot";
             event.level = DiagnosticLevel::Info;
             event.code = "boot_completed";
-            event.message = "boot sequence finished";
+            event.message = std::string("boot sequence finished ") + resettelemetry::bootEventSuffix(resetReasonRaw, bootCount);
             diagnosticLogger.record(event);
         }
     }

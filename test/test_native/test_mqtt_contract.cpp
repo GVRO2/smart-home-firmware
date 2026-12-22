@@ -1267,6 +1267,11 @@ void shouldTreatValidReadAsValid();
 void shouldTreatIdleRestartAsRecoveryAttempt();
 void shouldPublishSensorHealthOnStateChange();
 void shouldSuppressDataNotReadyWithinPostRestartWindow();
+void shouldMapAllEsp32ResetReasonsToStableNames();
+void shouldNeverCrashOrReturnEmptyOnUnknownCodes();
+void shouldClassifyBrownoutAndPowerOnForOperators();
+void shouldIncrementBootCounterAcrossResetsButResetOnPowerOn();
+void shouldFormatBootEventSuffixWithCauseAndCount();
 void shouldNotSuppressDataNotReadyAfterPostRestartWindowExpires();
 void shouldNotSuppressDataNotReadyWithoutAnyRestartAfterBootWarmup();
 void shouldKeepValidReadingsValidInsidePostRestartWindow();
@@ -1352,6 +1357,11 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldNotSuppressDataNotReadyWithoutAnyRestartAfterBootWarmup);
     RUN_TEST(shouldKeepValidReadingsValidInsidePostRestartWindow);
     RUN_TEST(shouldNotSuppressFailedRestartAsWindow);
+    RUN_TEST(shouldMapAllEsp32ResetReasonsToStableNames);
+    RUN_TEST(shouldNeverCrashOrReturnEmptyOnUnknownCodes);
+    RUN_TEST(shouldClassifyBrownoutAndPowerOnForOperators);
+    RUN_TEST(shouldIncrementBootCounterAcrossResetsButResetOnPowerOn);
+    RUN_TEST(shouldFormatBootEventSuffixWithCauseAndCount);
 
 
 
