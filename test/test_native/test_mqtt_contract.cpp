@@ -1251,6 +1251,25 @@ void shouldBuildOnlineAvailabilityWithUptimeAndCause();
 void shouldBuildLwtPayloadOfflineWithoutUptime();
 void shouldConsumeDistinctSequencesAcrossPayloadTypes();
 void shouldPublishOnlineAvailabilityRetainedOnConnect();
+void shouldStartInInitializing();
+void shouldBecomeHealthyOnFirstValidObservation();
+void shouldStayHealthyBelowErrorThreshold();
+void shouldDegradeAtErrorThresholdAndKeepLastValidUptime();
+void shouldRecoverToHealthyOnValidAfterDegraded();
+void shouldDegradeFromInitializingWhenSensorNeverWorked();
+void shouldEnterRecoveringOnAdapterRecoveryAttempt();
+void shouldFailAfterRecoveryBudgetExhausted();
+void shouldSelfHealFromFailedOnValidObservation();
+void shouldStayDisabledRegardlessOfObservations();
+void shouldTreatWarmupDataNotReadyAsNeutral();
+void shouldTreatPostWarmupDataNotReadyAsError();
+void shouldTreatValidReadAsValid();
+void shouldTreatIdleRestartAsRecoveryAttempt();
+void shouldPublishSensorHealthOnStateChange();
+void shouldNotRepublishUnchangedStateBeforeSummaryWindow();
+void shouldPublishSummaryAtSixtySecondsEvenUnchanged();
+void shouldIncludeCountersAndErrorCodeWhenDegraded();
+
 
 
 
@@ -1305,7 +1324,25 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldBuildOnlineAvailabilityWithUptimeAndCause);
     RUN_TEST(shouldBuildLwtPayloadOfflineWithoutUptime);
     RUN_TEST(shouldConsumeDistinctSequencesAcrossPayloadTypes);
-    RUN_TEST(shouldPublishOnlineAvailabilityRetainedOnConnect);
+    RUN_TEST(shouldPublishOnlineAvailabilityRetainedOnConnect);    RUN_TEST(shouldStartInInitializing);
+    RUN_TEST(shouldBecomeHealthyOnFirstValidObservation);
+    RUN_TEST(shouldStayHealthyBelowErrorThreshold);
+    RUN_TEST(shouldDegradeAtErrorThresholdAndKeepLastValidUptime);
+    RUN_TEST(shouldRecoverToHealthyOnValidAfterDegraded);
+    RUN_TEST(shouldDegradeFromInitializingWhenSensorNeverWorked);
+    RUN_TEST(shouldEnterRecoveringOnAdapterRecoveryAttempt);
+    RUN_TEST(shouldFailAfterRecoveryBudgetExhausted);
+    RUN_TEST(shouldSelfHealFromFailedOnValidObservation);
+    RUN_TEST(shouldStayDisabledRegardlessOfObservations);
+    RUN_TEST(shouldTreatWarmupDataNotReadyAsNeutral);
+    RUN_TEST(shouldTreatPostWarmupDataNotReadyAsError);
+    RUN_TEST(shouldTreatValidReadAsValid);
+    RUN_TEST(shouldTreatIdleRestartAsRecoveryAttempt);
+    RUN_TEST(shouldPublishSensorHealthOnStateChange);
+    RUN_TEST(shouldNotRepublishUnchangedStateBeforeSummaryWindow);
+    RUN_TEST(shouldPublishSummaryAtSixtySecondsEvenUnchanged);
+    RUN_TEST(shouldIncludeCountersAndErrorCodeWhenDegraded);
+
 
 
 

@@ -32,6 +32,9 @@
 #include "PubSubMqttClientAdapter.h"
 #include "Co2Reading.h"
 #include "Scd40Co2Sensor.h"
+#include "sensors/Scd40ObservationClassifier.h"
+#include "sensors/SensorHealthMonitor.h"
+#include "sensors/SensorHealthReporter.h"
 #include "Secrets.h"
 // Optional MQTT credentials (ADR-0006). A Secrets.h without them keeps the
 // anonymous connection, so older local files still build.
@@ -100,6 +103,9 @@ static uint32_t uptimeMillis() {
 }
 DiagnosticRingBuffer diagnosticRing(8192, ROOM_SLUG, DEVICE_EXTERNAL_ID);
 connectivity::HeartbeatPublisher heartbeatPublisher(deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
+SensorHealthMonitor::Config co2HealthConfig;
+SensorHealthMonitor co2HealthMonitor(co2HealthConfig);
+sensors::SensorHealthReporter co2HealthReporter(deviceIdentity, firmwareIdentity, bootIdentity, "scd40");
 DiagnosticLogger diagnosticLogger(deviceIdentity, firmwareIdentity, bootIdentity, &uptimeMillis);
 SerialLogSink serialLogSink;
 MqttLogSink mqttLogSink(mqttClient, &diagnosticRing);
@@ -703,6 +709,7 @@ void loop() {
         healthInputs.mqttConnected = mqttConnected;
         healthInputs.sensorFault = nodeStatus.sensorFault;
         heartbeatPublisher.loop(now, mqttClient, healthInputs);
+        co2HealthReporter.loop(now, mqttClient, co2HealthMonitor, co2Sensor.restartCount());
     }
 
     // ---- Node status snapshot for indicators and display ----
@@ -767,6 +774,25 @@ void loop() {
     SoundLevelStats soundStats = SOUND_SENSOR_INSTALLED ? sampleSoundLevel() : computeSoundLevelStats(nullptr, 0);
     Scd4xMeasurement co2Measurement = co2Sensor.read();
     applyCo2Measurement(reading, co2Measurement);
+
+    // T8: feed the common health monitor with the adapter-classified observation.
+    // Warmup suppression covers only the initial boot window; post-restart
+    // data_not_ready is real evidence and flows through RECOVERING accounting.
+    constexpr uint32_t SCD40_WARMUP_END_UPTIME_MS = 12000;
+    switch (sensors::classifyScd40Read(co2Measurement.isValid, co2Measurement.reason,
+                                       static_cast<uint32_t>(now), SCD40_WARMUP_END_UPTIME_MS)) {
+        case sensors::ObservationKind::Valid:
+            co2HealthMonitor.observe(true, nullptr, static_cast<uint32_t>(now));
+            break;
+        case sensors::ObservationKind::Error:
+            co2HealthMonitor.observe(false, co2Measurement.reason, static_cast<uint32_t>(now));
+            break;
+        case sensors::ObservationKind::RecoveryAttempt:
+            co2HealthMonitor.noteRecoveryAttempt(static_cast<uint32_t>(now));
+            break;
+        case sensors::ObservationKind::Neutral:
+            break;
+    }
     String measuredAt = timeProvider.nowIsoUtc();
 
     // Mirror the latest real measurements into the node status (never re-reads sensors).
