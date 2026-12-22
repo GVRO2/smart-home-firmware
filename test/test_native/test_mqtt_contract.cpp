@@ -190,6 +190,7 @@ void shouldRejectTriggerWithStableReason();
 void shouldRejectTriggerWhileBusy();
 void shouldSignalRebootWhenDownloadCompletes();
 void shouldCooldownOnFailureAndRecoverAfterTimeout();
+void shouldCooldownWhenUpdaterBeginFails();
 void shouldDecideBootConfirmCorrectly();
 // Display state machine, face animation, screen content (test_display_logic.cpp)
 void shouldShowBootScreenWhileBooting();
@@ -1608,6 +1609,7 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldRejectTriggerWhileBusy);
     RUN_TEST(shouldSignalRebootWhenDownloadCompletes);
     RUN_TEST(shouldCooldownOnFailureAndRecoverAfterTimeout);
+    RUN_TEST(shouldCooldownWhenUpdaterBeginFails);
     RUN_TEST(shouldDecideBootConfirmCorrectly);
     return UNITY_END();
 }

@@ -713,7 +713,7 @@ void loop() {
     if (otaPendingVerify && !otaBootConfirmDone) {
         using Decision = OtaUpdateService::BootConfirmDecision;
         Decision decision = OtaUpdateService::decideBootConfirm(
-            mqttClient.connected(), now - otaBootStartedAt, 120000);
+            mqttClient.connected(), now - otaBootStartedAt, otaUpdateService.confirmTimeoutMs());
         if (decision == Decision::MARK_VALID) {
             esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
             otaBootConfirmDone = true;

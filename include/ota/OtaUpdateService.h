@@ -51,7 +51,10 @@ public:
             return {false, validation.reason};
         }
         if (!updater_ || !updater_->begin(parsed.manifest)) {
-            enterCooldown(nowMs);
+            // fail() de IDLE não faz nada por desenho — mas o cooldown aqui é
+            // essencial, senão cada trigger repete a tentativa condenada.
+            machine_.forceCooldown();
+            cooldownStartedMs_ = nowMs;
             return {false, "updater_begin_failed"};
         }
         machine_.begin();
@@ -106,6 +109,7 @@ public:
 
     void attachUpdater(IOtaUpdater* updater) { updater_ = updater; }
     OtaState state() const { return machine_.state(); }
+    uint32_t confirmTimeoutMs() const { return config_.confirmTimeoutMs; }
 
 private:
     void enterCooldown(uint32_t nowMs) {

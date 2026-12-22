@@ -241,6 +241,21 @@ void shouldCooldownOnFailureAndRecoverAfterTimeout() {
     TEST_ASSERT_EQUAL(OtaState::IDLE, service.state());
 }
 
+void shouldCooldownWhenUpdaterBeginFails() {
+    OtaUpdateService service = makeService();
+    SpyOtaUpdater updater;
+    updater.beginResult = false;  // particao quebrada, memoria, etc.
+    service.attachUpdater(&updater);
+    OtaUpdateService::TriggerOutcome outcome = service.onTriggerPayload(validTriggerJson(), 1000);
+    TEST_ASSERT_FALSE(outcome.accepted);
+    TEST_ASSERT_EQUAL_STRING("updater_begin_failed", outcome.reason);
+    TEST_ASSERT_EQUAL(OtaState::COOLDOWN, service.state());
+    // Trigger imediato seguinte e rejeitado como busy — sem tempestade.
+    OtaUpdateService::TriggerOutcome second = service.onTriggerPayload(validTriggerJson(), 2000);
+    TEST_ASSERT_FALSE(second.accepted);
+    TEST_ASSERT_EQUAL(1, updater.beginCalls);  // nenhuma tentativa extra
+}
+
 void shouldDecideBootConfirmCorrectly() {
     using Decision = OtaUpdateService::BootConfirmDecision;
     TEST_ASSERT_EQUAL(Decision::MARK_VALID,

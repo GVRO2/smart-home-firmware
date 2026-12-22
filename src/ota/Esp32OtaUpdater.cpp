@@ -1,28 +1,31 @@
 #include "Esp32OtaUpdater.h"
 
 #include <Arduino.h>
-#include <HTTPClient.h>
 #include <Update.h>
-#include <esp_ota_ops.h>
-#include <mbedtls/sha256.h>
-
-namespace {
-// Fatia de download por chamada de step(): 4 KiB mantém cada passo na casa de
-// poucos milissegundos em Wi-Fi saudável — o loop nunca para de ler sensores.
-constexpr size_t kChunkBytes = 4096;
-constexpr int kHttpTimeoutMs = 5000;
-}  // namespace
 
 bool Esp32OtaUpdater::begin(const OtaManifest& manifest) {
-    abort();  // garante estado limpo de uma tentativa anterior
+    teardown();  // limpa qualquer tentativa anterior
     manifest_ = manifest;
     written_ = 0;
 
-    // UPDATE_SIZE_UNKNOWN porque chunked/streaming; o tamanho esperado é
-    // verificado contra o manifesto no final — mismatch é FAILED_PERMANENT.
-    if (!Update.begin(manifest.sizeBytes > 0 ? manifest.sizeBytes : UPDATE_SIZE_UNKNOWN, U_FLASH)) {
+    if (!http_.begin(manifest.url.c_str())) {
         return false;
     }
+    http_.setTimeout(kHttpTimeoutMs);
+    int code = http_.GET();
+    if (code != HTTP_CODE_OK) {
+        http_.end();
+        return false;
+    }
+    if (!Update.begin(manifest.sizeBytes, U_FLASH)) {
+        http_.end();
+        return false;
+    }
+    stream_ = http_.getStreamPtr();
+    mbedtls_sha256_init(&sha_);
+    mbedtls_sha256_starts_ret(&sha_, 0);
+    shaInitialized_ = true;
+    lastProgressAtMs_ = millis();
     phase_ = Phase::STREAMING;
     return true;
 }
@@ -32,64 +35,57 @@ IOtaUpdater::StepResult Esp32OtaUpdater::step() {
         return StepResult::FAILED_PERMANENT;
     }
 
-    HTTPClient http;
-    http.setTimeout(kHttpTimeoutMs);
-    if (!http.begin(manifest_.url.c_str())) {
-        return StepResult::FAILED_TRANSIENT;
-    }
-    int code = http.GET();
-    if (code != HTTP_CODE_OK) {
-        http.end();
+    // Deadline de stall: sem bytes novos por kStallTimeoutMs, a rede está morta
+    // ou o servidor travou — falha transiente, nunca busy-loop. Esta é a
+    // correção central do review: disponibilidade zero não pode travar o device.
+    uint32_t now = millis();
+    if (now - lastProgressAtMs_ > kStallTimeoutMs) {
         return StepResult::FAILED_TRANSIENT;
     }
 
-    WiFiClient* stream = http.getStreamPtr();
-    mbedtls_sha256_context sha;
-    mbedtls_sha256_init(&sha);
-    mbedtls_sha256_starts_ret(&sha, 0);
+    if (!stream_ || !stream_->connected()) {
+        // Conexão fechou antes da imagem completa.
+        return written_ >= manifest_.sizeBytes ? finalizeHashAndUpdate()
+                                               : StepResult::FAILED_TRANSIENT;
+    }
+
+    size_t available = stream_->available();
+    if (available == 0) {
+        return StepResult::IN_PROGRESS;  // sem dados agora — loop segue a vida
+    }
 
     uint8_t buffer[kChunkBytes];
-    bool ioError = false;
-    while (http.connected() && written_ < manifest_.sizeBytes) {
-        size_t available = stream->available();
-        if (available == 0) {
-            // Esta implementação é síncrona por simplicidade de correção —
-            // o bloqueio máximo é o timeout do stream, bounded. A versão
-            // refinada pode fatiar por loop quando medirmos impacto real.
-            if (!stream->connected()) {
-                break;
-            }
-            continue;
-        }
-        size_t toRead = available < kChunkBytes ? available : kChunkBytes;
-        uint32_t remaining = manifest_.sizeBytes - written_;
-        if (toRead > remaining) {
-            toRead = remaining;
-        }
-        int read = stream->readBytes(buffer, toRead);
-        if (read <= 0) {
-            ioError = true;
-            break;
-        }
-        mbedtls_sha256_update_ret(&sha, buffer, static_cast<size_t>(read));
-        if (Update.write(buffer, static_cast<size_t>(read)) != static_cast<size_t>(read)) {
-            ioError = true;
-            break;
-        }
-        written_ += static_cast<uint32_t>(read);
-        yield();  // alimenta watchdog e Wi-Fi stack
+    size_t toRead = available < kChunkBytes ? available : kChunkBytes;
+    uint32_t remaining = manifest_.sizeBytes - written_;
+    if (toRead > remaining) {
+        toRead = remaining;
     }
-    http.end();
+    if (toRead == 0) {
+        return finalizeHashAndUpdate();
+    }
 
-    if (ioError || written_ < manifest_.sizeBytes) {
-        mbedtls_sha256_free(&sha);
+    int read = stream_->readBytes(buffer, toRead);
+    if (read <= 0) {
         return StepResult::FAILED_TRANSIENT;
     }
+    mbedtls_sha256_update_ret(&sha_, buffer, static_cast<size_t>(read));
+    if (Update.write(buffer, static_cast<size_t>(read)) != static_cast<size_t>(read)) {
+        return StepResult::FAILED_PERMANENT;  // flash com defeito não se cura com retry
+    }
+    written_ += static_cast<uint32_t>(read);
+    lastProgressAtMs_ = now;
 
-    // Conferência final: SHA-256 do que foi gravado vs. manifesto.
+    if (written_ >= manifest_.sizeBytes) {
+        return finalizeHashAndUpdate();
+    }
+    return StepResult::IN_PROGRESS;
+}
+
+IOtaUpdater::StepResult Esp32OtaUpdater::finalizeHashAndUpdate() {
+    // SHA-256 do que foi gravado vs. manifesto — imagem corrompida ou
+    // adulterada jamais é ativada (NDC-13).
     uint8_t hash[32];
-    mbedtls_sha256_finish_ret(&sha, hash);
-    mbedtls_sha256_free(&sha);
+    mbedtls_sha256_finish_ret(&sha_, hash);
     char hex[65];
     for (int i = 0; i < 32; ++i) {
         snprintf(hex + i * 2, 3, "%02x", hash[i]);
@@ -103,7 +99,7 @@ IOtaUpdater::StepResult Esp32OtaUpdater::step() {
         }
     }
     if (expected != hex) {
-        return StepResult::FAILED_PERMANENT;  // artefato errado — retry cego não ajuda
+        return StepResult::FAILED_PERMANENT;
     }
     if (!Update.end(true)) {
         return StepResult::FAILED_PERMANENT;
@@ -113,9 +109,19 @@ IOtaUpdater::StepResult Esp32OtaUpdater::step() {
 }
 
 void Esp32OtaUpdater::abort() {
+    teardown();
+}
+
+void Esp32OtaUpdater::teardown() {
     if (phase_ == Phase::STREAMING) {
         Update.abort();
     }
+    if (shaInitialized_) {
+        mbedtls_sha256_free(&sha_);
+        shaInitialized_ = false;
+    }
+    http_.end();
+    stream_ = nullptr;
     phase_ = Phase::IDLE;
     written_ = 0;
 }

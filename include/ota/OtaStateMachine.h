@@ -88,6 +88,18 @@ public:
         return false;
     }
 
+    // Falha antes mesmo do download começar (updater indisponível, particao
+    // com defeito): fail() de IDLE é transição ilegal por desenho, mas o
+    // cooldown continua necessário — sem ele, um emissor insistente gera
+    // tempestade de tentativas condenadas a falhar.
+    bool forceCooldown() {
+        if (state_ != OtaState::IDLE) {
+            return false;
+        }
+        state_ = OtaState::COOLDOWN;
+        return true;
+    }
+
     // Cooldown expira por tempo, decidido pelo chamador (ele conhece o clock).
     bool cooldownElapsed() {
         if (state_ != OtaState::COOLDOWN) {
