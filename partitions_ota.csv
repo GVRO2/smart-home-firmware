@@ -6,9 +6,12 @@
 # firmware não usa SPIFFS/LittleFS/EEPROM (verificado em src/include).
 #
 # Mapa: bootloader 0x1000, tabela 0x8000 (fixos do ESP32).
-#   nvs      0x9000 +0x4000 -> até 0xD000  (mesma posição do layout padrão)
-#   otadata  0xD000 +0x2000 -> até 0xF000  (obrigatória para OTA)
-#   phy_init 0xF000 +0x1000 -> até 0x10000 (RF calibration, padrão Arduino)
+#   nvs      0x9000 +0x5000 -> até 0xE000  (idêntica ao layout padrão)
+#   otadata  0xE000 +0x2000 -> até 0x10000 (obrigatória para OTA)
+#            TEM de ficar em 0xE000: é onde o PlatformIO grava boot_app0.bin em
+#            todo upload por cabo. Em 0xD000 o upload limpava só metade dela e,
+#            depois de um OTA, a placa seguia no slot antigo após gravar por cabo.
+#   (sem phy_init: CONFIG_ESP_PHY_INIT_DATA_IN_PARTITION está desligado no core)
 #   ota_0   0x10000 +0x1F0000 -> até 0x200000
 #   ota_1  0x200000 +0x1F0000 -> até 0x3F0000
 #   livre  0x3F0000..0x400000 (64 KiB) — reservado p/ coredump ou nvs futuro.
@@ -18,8 +21,7 @@
 # o esptool apagar a região — aceitável: o auto-discovery re-encontra o broker.
 # Depois dessa instalação, todos os updates passam a ser remotos.
 # Name,   Type, SubType, Offset,  Size,     Flags
-nvs,      data, nvs,     0x9000,  0x4000,
-otadata,  data, ota,     0xd000,  0x2000,
-phy_init, data, phy,     0xf000,  0x1000,
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
 ota_0,    app,  ota_0,   0x10000, 0x1F0000,
 ota_1,    app,  ota_1,   0x200000,0x1F0000,

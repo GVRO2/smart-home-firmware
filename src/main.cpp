@@ -153,6 +153,10 @@ OtaUpdateService otaUpdateService([] {
     return config;
 }());
 std::string otaCommandTopic = "home/" + std::string(ROOM_SLUG) + "/" + DEVICE_EXTERNAL_ID + "/ota/command";
+// O core Arduino marca qualquer imagem nova como valida em initArduino(), ANTES do
+// setup(), a menos que este hook (simbolo weak em esp32-hal-misc.c) devolva true.
+// Sem ele a prova de vida por MQTT abaixo nunca roda e o rollback nunca acontece.
+extern "C" bool verifyRollbackLater() { return true; }
 // Estado de rollback pendente detectado no boot: so o firmware recem-gravado
 // via OTA entra neste modo; boots normais nunca passam por aqui.
 bool otaPendingVerify = false;
