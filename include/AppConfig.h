@@ -37,6 +37,8 @@ constexpr int AUDIO_I2S_DIN_PIN = 33;
 constexpr bool PRESENCE_SENSOR_INSTALLED = false;
 constexpr int PRESENCE_SENSOR_PIN = 27;
 constexpr int RADAR_MOTION_SENSOR_PIN = 32;  // RCWL-0516 (radar), saida digital 3.3 V, alimentar em VIN 5 V
+// Amostragem do radar para presenca: bem abaixo dos ~2 s que o RCWL-0516 segura o pino.
+constexpr unsigned long RADAR_SAMPLE_INTERVAL_MS = 200;
 // GPIO 34 reservado para um sensor de som futuro (ADC1, alimentar em 3V3). Nao ha sensor instalado.
 constexpr bool SOUND_SENSOR_INSTALLED = false;
 constexpr int SOUND_SENSOR_PIN = 34;

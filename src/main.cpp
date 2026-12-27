@@ -45,6 +45,8 @@
 #include "system/ResetTelemetry.h"
 #include "sensors/SensorHealthMonitor.h"
 #include "sensors/SensorHealthReporter.h"
+#include "sensors/PresenceReporter.h"
+#include "sensors/PresenceTracker.h"
 #include "Secrets.h"
 // Optional MQTT credentials (ADR-0006). A Secrets.h without them keeps the
 // anonymous connection, so older local files still build.
@@ -116,6 +118,10 @@ connectivity::HeartbeatPublisher heartbeatPublisher(deviceIdentity, firmwareIden
 SensorHealthMonitor::Config co2HealthConfig;
 SensorHealthMonitor co2HealthMonitor(co2HealthConfig);
 sensors::SensorHealthReporter co2HealthReporter(deviceIdentity, firmwareIdentity, bootIdentity, "scd40");
+// Radar como presenca real (spec-lite-radar-presence.md): ocupacao derivada
+// do movimento por histerese, publicada em home/{room}/{device}/presence.
+sensors::PresenceTracker presenceTracker;
+sensors::PresenceReporter presenceReporter(deviceIdentity, firmwareIdentity, bootIdentity);
 
 // Idea #7 reset telemetry: RTC memory survives all resets except genuine power
 // loss, so the count grows across reboot loops and restarts on power cycle.
@@ -171,6 +177,7 @@ bool bootCompleted = false;
 bool firstMqttConnectionSeen = false;
 unsigned long lastConnectivityHealthyAt = 0;
 unsigned long lastRadarMotionAt = 0;
+unsigned long lastRadarSampleAt = 0;
 int consecutiveDhtFailures = 0;
 int consecutiveLightFailures = 0;
 int consecutiveCo2Failures = 0;
@@ -842,6 +849,22 @@ void loop() {
         diagnosticRing.replayBatch(mqttClient, 2);
         lastRingReplayMs = now;
     }
+    // Radar amostrado fora do ciclo de 5 s: o RCWL-0516 segura o pino em alto
+    // so ~2 s, entao amostrar a cada 5 s perderia movimentos curtos.
+    if (now - lastRadarSampleAt >= RADAR_SAMPLE_INTERVAL_MS) {
+        lastRadarSampleAt = now;
+        const PresenceReading sample = radarSensor.read();
+        const bool wasOccupied = presenceTracker.occupied();
+        presenceTracker.observe(sample.isValid, sample.presenceDetected, static_cast<uint32_t>(now));
+        if (sample.isValid && sample.presenceDetected) {
+            lastRadarMotionAt = now;
+        }
+        if (presenceTracker.occupied() != wasOccupied) {
+            Serial.printf("[PRESENCE] occupied=%s motionEvents=%u\n",
+                          presenceTracker.occupied() ? "true" : "false",
+                          static_cast<unsigned>(presenceTracker.motionEventCount()));
+        }
+    }
     {
         connectivity::HealthInputs healthInputs;
         healthInputs.wifiConnected = wifiConnected;
@@ -850,6 +873,7 @@ void loop() {
         heartbeatPublisher.setTimeSynchronized(timeProvider.isReady());
         heartbeatPublisher.loop(now, mqttClient, healthInputs);
         co2HealthReporter.loop(now, mqttClient, co2HealthMonitor, co2Sensor.restartCount());
+        presenceReporter.loop(static_cast<uint32_t>(now), mqttClient, presenceTracker, timeProvider.isReady());
     }
 
     // ---- Node status snapshot for indicators and display ----
