@@ -75,6 +75,7 @@ void WiFiConnection::connectInternal() {
     bool connected = connectToBestKnownWifi();
 
     if (connected) {
+        WiFi.setSleep(false);
         Serial.print("[WIFI] WIFI_CONNECTED ssid=");
         Serial.print(WiFi.SSID());
         Serial.print(" ip=");
@@ -203,6 +204,7 @@ bool WiFiConnection::connectToBestKnownWifi() {
 
 bool WiFiConnection::tryConnectToNetwork(const KnownWifiNetwork& network) {
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
     WiFi.begin(network.ssid, network.password);
 
     unsigned long startAt = millis();

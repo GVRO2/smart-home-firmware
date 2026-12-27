@@ -7,8 +7,10 @@
 #include <Arduino.h>
 #include <HTTPClient.h>
 #include <WiFiClient.h>
+#include <algorithm>
 #include <cmath>
 #include <driver/i2s.h>
+#include <vector>
 #endif
 
 namespace {
@@ -121,8 +123,8 @@ bool I2sAudioOutputDriver::begin() {
     config.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
     config.communication_format = I2S_COMM_FORMAT_STAND_I2S;
     config.intr_alloc_flags = 0;
-    config.dma_buf_count = 4;
-    config.dma_buf_len = 128;
+    config.dma_buf_count = 8;
+    config.dma_buf_len = 512;
     config.use_apll = false;
     config.tx_desc_auto_clear = true;
     config.fixed_mclk = 0;
@@ -194,7 +196,7 @@ bool I2sAudioOutputDriver::startUrl(const std::string& url, const std::string& f
         "audio-url-playback",
         8192,
         this,
-        1,
+        3,
         reinterpret_cast<TaskHandle_t*>(&playbackTaskHandle_),
         1
     );
@@ -324,56 +326,111 @@ void I2sAudioOutputDriver::playbackTaskEntry(void* context) {
         return;
     }
 
+    constexpr size_t STREAM_CHUNK_BYTES = 2048;
+    constexpr size_t PREBUFFER_BYTES = 16384;  // ~512 ms @ 16 kHz mono 16-bit
+
+    const size_t prefillBytes = std::min<size_t>(wav.dataBytes, PREBUFFER_BYTES) & ~size_t(1);
+    std::vector<uint8_t> prebuf(prefillBytes);
+    if (prefillBytes > 0 && !readExact(*stream, prebuf.data(), prefillBytes, driver->stopRequested_)) {
+        Serial.println("[AUDIO] playback=failed reason=PREBUFFER_READ_FAILED");
+        http.end();
+        driver->playingUrl_ = false;
+        driver->playbackTaskHandle_ = nullptr;
+        vTaskDelete(nullptr);
+        return;
+    }
+
+    Serial.print("[AUDIO] prebuffer=ready bytes=");
+    Serial.println(static_cast<unsigned long>(prefillBytes));
     Serial.println("[AUDIO] playback=start format=wav pcm_s16le");
-    uint8_t input[512];
-    int16_t output[512];
+
+    std::vector<uint8_t> input(STREAM_CHUNK_BYTES);
+    std::vector<int16_t> output(STREAM_CHUNK_BYTES);  // 1024 stereo frames (2048 int16)
     uint32_t remaining = wav.dataBytes;
     const unsigned long startedAt = millis();
+    bool writeFailed = false;
 
-    while (remaining > 0 && !driver->stopRequested_) {
+    auto writeMonoChunk = [&](const uint8_t* data, size_t byteLen) -> size_t {
+        size_t sampleCount = byteLen / 2;
+        float gain = static_cast<float>(driver->volume_) / 100.0f;
+        for (size_t i = 0; i < sampleCount; ++i) {
+            int16_t sample = static_cast<int16_t>(readLe16(data + (i * 2)));
+            int32_t scaled = static_cast<int32_t>(static_cast<float>(sample) * gain);
+            output[i * 2] = static_cast<int16_t>(scaled);
+            output[i * 2 + 1] = static_cast<int16_t>(scaled);
+        }
+        size_t written = 0;
+        esp_err_t writeResult = i2s_write(
+            static_cast<i2s_port_t>(I2S_PORT),
+            output.data(),
+            sampleCount * 2 * sizeof(int16_t),
+            &written,
+            pdMS_TO_TICKS(250)
+        );
+        if (writeResult != ESP_OK || written == 0) {
+            Serial.println("[AUDIO] playback=failed reason=I2S_WRITE_FAILED");
+            writeFailed = true;
+            return 0;
+        }
+        return written;
+    };
+
+    size_t prebufOffset = 0;
+    while (prebufOffset < prefillBytes && !driver->stopRequested_ && !writeFailed) {
+        size_t chunk = std::min<size_t>(STREAM_CHUNK_BYTES, prefillBytes - prebufOffset);
+        chunk &= ~size_t(1);
+        if (chunk == 0) {
+            break;
+        }
+        size_t written = writeMonoChunk(prebuf.data() + prebufOffset, chunk);
+        if (written == 0) {
+            break;
+        }
+        totalBytesWritten += static_cast<uint32_t>(written);
+        prebufOffset += chunk;
+        remaining -= static_cast<uint32_t>(chunk);
+    }
+    prebuf.clear();
+    prebuf.shrink_to_fit();
+
+    while (remaining > 0 && !driver->stopRequested_ && !writeFailed) {
         if (driver->playbackMaxDurationMs_ > 0 && millis() - startedAt > driver->playbackMaxDurationMs_) {
             Serial.println("[AUDIO] playback=failed reason=MAX_DURATION_EXCEEDED");
             break;
         }
 
-        size_t bytesToRead = remaining > sizeof(input) ? sizeof(input) : remaining;
+        size_t bytesToRead = remaining > input.size() ? input.size() : remaining;
         if (bytesToRead % 2 == 1) {
             --bytesToRead;
         }
-        if (bytesToRead == 0 || !readExact(*stream, input, bytesToRead, driver->stopRequested_)) {
+        if (bytesToRead == 0 || !readExact(*stream, input.data(), bytesToRead, driver->stopRequested_)) {
             Serial.println("[AUDIO] playback=failed reason=HTTP_STREAM_READ_FAILED");
             break;
         }
 
-        size_t sampleCount = bytesToRead / 2;
-        float gain = static_cast<float>(driver->volume_) / 100.0f;
-        for (size_t i = 0; i < sampleCount; ++i) {
-            int16_t sample = static_cast<int16_t>(readLe16(input + (i * 2)));
-            int32_t scaled = static_cast<int32_t>(static_cast<float>(sample) * gain);
-            output[i * 2] = static_cast<int16_t>(scaled);
-            output[i * 2 + 1] = static_cast<int16_t>(scaled);
-        }
-
-        size_t written = 0;
-        esp_err_t writeResult = i2s_write(
-            static_cast<i2s_port_t>(I2S_PORT),
-            output,
-            sampleCount * 2 * sizeof(int16_t),
-            &written,
-            pdMS_TO_TICKS(100)
-        );
-        if (writeResult != ESP_OK || written == 0) {
-            Serial.println("[AUDIO] playback=failed reason=I2S_WRITE_FAILED");
+        size_t written = writeMonoChunk(input.data(), bytesToRead);
+        if (written == 0) {
             break;
         }
-
         totalBytesWritten += static_cast<uint32_t>(written);
         remaining -= static_cast<uint32_t>(bytesToRead);
     }
 
     if (driver->stopRequested_) {
         Serial.println("[AUDIO] playback=stopped");
-    } else if (remaining == 0) {
+    } else if (!writeFailed && remaining == 0) {
+        // Flush the 256 ms DMA ring with silence so the last syllable is not clipped.
+        std::fill(output.begin(), output.end(), 0);
+        for (int i = 0; i < 4 && !driver->stopRequested_; ++i) {
+            size_t silenceWritten = 0;
+            i2s_write(
+                static_cast<i2s_port_t>(I2S_PORT),
+                output.data(),
+                output.size() * sizeof(int16_t),
+                &silenceWritten,
+                pdMS_TO_TICKS(250)
+            );
+        }
         Serial.print("[AUDIO] playback=completed bytesWritten=");
         Serial.println(totalBytesWritten);
     }
