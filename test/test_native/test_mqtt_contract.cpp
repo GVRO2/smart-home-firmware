@@ -212,6 +212,17 @@ void shouldNeverBlinkDuringAttention();
 void shouldFormatRealMeasurements();
 void shouldShowUnavailableMarkerWhenReadingsMissing();
 void shouldShowRadarIdleWhenNoMotion();
+// wifi signal policy
+void shouldPreferUsableSignalOverHigherPriority();
+void shouldKeepOwnerPriorityAmongUsableNetworks();
+void shouldKeepPriorityAmongWeakNetworks();
+void shouldBreakPriorityTieByRssi();
+void shouldNotRoamOnGoodSignal();
+void shouldRoamAfterSustainedWeakSignal();
+void shouldIgnoreBriefDipsInSignal();
+void shouldNotRoamWhileBusy();
+void shouldRespectRoamCooldown();
+void shouldResetWeakTimerWhenDisconnected();
 // presence (spec-lite radar)
 void shouldStartEmptyWithoutAnyMotion();
 void shouldOccupyImmediatelyOnFirstMotion();
@@ -1638,5 +1649,15 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldPublishImmediatelyOnOccupancyTransition);
     RUN_TEST(shouldNotRepublishUnchangedPresenceBeforeSummary);
     RUN_TEST(shouldRetryTransitionAfterReconnect);
+    RUN_TEST(shouldPreferUsableSignalOverHigherPriority);
+    RUN_TEST(shouldKeepOwnerPriorityAmongUsableNetworks);
+    RUN_TEST(shouldKeepPriorityAmongWeakNetworks);
+    RUN_TEST(shouldBreakPriorityTieByRssi);
+    RUN_TEST(shouldNotRoamOnGoodSignal);
+    RUN_TEST(shouldRoamAfterSustainedWeakSignal);
+    RUN_TEST(shouldIgnoreBriefDipsInSignal);
+    RUN_TEST(shouldNotRoamWhileBusy);
+    RUN_TEST(shouldRespectRoamCooldown);
+    RUN_TEST(shouldResetWeakTimerWhenDisconnected);
     return UNITY_END();
 }

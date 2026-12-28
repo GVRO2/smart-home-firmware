@@ -751,7 +751,8 @@ void loop() {
         }
     }
 
-    wifiConnection.ensureConnected();
+    // Nunca trocar de rede no meio de uma fala ou de um download OTA.
+    wifiConnection.ensureConnected(!audioPlaybackService.isPlaying() && otaUpdateService.state() == OtaState::IDLE);
     bool wifiConnected = wifiConnection.isConnected();
     if (wifiConnected && !wifiWasConnected) {
         beginStatusBlink(2);
