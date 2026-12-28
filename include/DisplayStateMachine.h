@@ -6,7 +6,8 @@
 //   1. Boot         — while the node is still initialising.
 //   2. Alert        — any active alert condition overrides normal rotation.
 //   3. Offline      — wifi down (post-boot) shows the offline screen.
-//   4. Rotation     — Face -> Environment -> Diagnostics -> Face ...
+//   4. House mood   — a house event from Home Assistant holds the Face screen.
+//   5. Rotation     — Face -> Environment -> Diagnostics -> Face ...
 //
 // Future Nelson-driven states (NELSON_IDLE/LISTENING/THINKING/SPEAKING/...)
 // will plug in as additional inputs here once a real integration exists.
@@ -32,6 +33,7 @@ struct DisplayInputs {
     bool booting = false;
     bool wifiConnected = false;
     bool hasAlert = false;
+    bool houseMoodActive = false;
 };
 
 struct DisplayRotation {
@@ -89,6 +91,14 @@ inline DisplayScreen resolveDisplayScreen(
         // Resuming normal rotation: restart the rotation dwell so screens don't flip instantly.
         rot.rotationEnteredAtMs = nowMs;
         rot.wasOverridden = false;
+    }
+
+    if (in.houseMoodActive) {
+        // Hold the face (where the mood and its label live) without touching the
+        // rotation, which resumes from Face once the mood expires.
+        rot.rotationScreen = DisplayScreen::Face;
+        rot.rotationEnteredAtMs = nowMs;
+        return DisplayScreen::Face;
     }
 
     const unsigned long dwell = rot.dwellFor(rot.rotationScreen, cfg);

@@ -67,6 +67,11 @@ void MqttPublisher::setOtaCommandTopic(const char* topic) {
     subscribeOtaCommands();
 }
 
+void MqttPublisher::setDisplayCommandTopic(const char* topic) {
+    displayCommandTopic_ = topic;
+    subscribeDisplayCommands();
+}
+
 void MqttPublisher::setAudioCommandTopic(const char* topic) {
     audioCommandTopic_ = topic;
     subscribeAudioCommands();
@@ -180,6 +185,7 @@ void MqttPublisher::connectInternal() {
         consecutiveConnectFailures_ = 0;
         subscribeAudioCommands();
         subscribeOtaCommands();
+        subscribeDisplayCommands();
     } else {
         if (consecutiveConnectFailures_ < 30) {
             ++consecutiveConnectFailures_;
@@ -200,6 +206,17 @@ void MqttPublisher::subscribeAudioCommands() {
     bool subscribed = client_.subscribe(audioCommandTopic_);
     Serial.print("[MQTT] audio_command_subscription topic=");
     Serial.print(audioCommandTopic_);
+    Serial.print(" status=");
+    Serial.println(subscribed ? "success" : "failed");
+}
+
+void MqttPublisher::subscribeDisplayCommands() {
+    if (displayCommandTopic_ == nullptr || !client_.connected()) {
+        return;
+    }
+    bool subscribed = client_.subscribe(displayCommandTopic_);
+    Serial.print("[MQTT] display_command_subscription topic=");
+    Serial.print(displayCommandTopic_);
     Serial.print(" status=");
     Serial.println(subscribed ? "success" : "failed");
 }

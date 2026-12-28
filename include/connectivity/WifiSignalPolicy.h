@@ -61,9 +61,13 @@ public:
         roamedOnce_ = true;
         lastRoamMs_ = nowMs;
         weak_ = false;
+        ++roamAttempts_;
     }
 
     float averageRssi() const { return ema_; }
+    bool hasAverage() const { return hasEma_; }
+    bool weak() const { return weak_; }
+    uint32_t roamAttempts() const { return roamAttempts_; }
 
 private:
     float ema_ = 0.0f;
@@ -73,6 +77,7 @@ private:
     uint32_t weakSinceMs_ = 0;
     bool roamedOnce_ = false;
     uint32_t lastRoamMs_ = 0;
+    uint32_t roamAttempts_ = 0;
 };
 
 }  // namespace connectivity

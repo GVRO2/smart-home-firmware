@@ -46,6 +46,9 @@
 #include "sensors/SensorHealthMonitor.h"
 #include "sensors/SensorHealthReporter.h"
 #include "sensors/PresenceReporter.h"
+#include "connectivity/LinkReporter.h"
+#include "display/DisplayCommandParser.h"
+#include "display/HouseMood.h"
 #include "sensors/PresenceTracker.h"
 #include "Secrets.h"
 // Optional MQTT credentials (ADR-0006). A Secrets.h without them keeps the
@@ -122,6 +125,9 @@ sensors::SensorHealthReporter co2HealthReporter(deviceIdentity, firmwareIdentity
 // do movimento por histerese, publicada em home/{room}/{device}/presence.
 sensors::PresenceTracker presenceTracker;
 sensors::PresenceReporter presenceReporter(deviceIdentity, firmwareIdentity, bootIdentity);
+connectivity::LinkReporter linkReporter(deviceIdentity, firmwareIdentity, bootIdentity);
+// DisplayCommandV1: humor da casa no rosto, vindo do Home Assistant.
+HouseMoodState houseMoodState;
 
 // Idea #7 reset telemetry: RTC memory survives all resets except genuine power
 // loss, so the count grows across reboot loops and restarts on power cycle.
@@ -159,6 +165,7 @@ OtaUpdateService otaUpdateService([] {
     return config;
 }());
 std::string otaCommandTopic = "home/" + std::string(ROOM_SLUG) + "/" + DEVICE_EXTERNAL_ID + "/ota/command";
+std::string displayCommandTopic = "home/" + std::string(ROOM_SLUG) + "/" + DEVICE_EXTERNAL_ID + "/display/command";
 // O core Arduino marca qualquer imagem nova como valida em initArduino(), ANTES do
 // setup(), a menos que este hook (simbolo weak em esp32-hal-misc.c) devolva true.
 // Sem ele a prova de vida por MQTT abaixo nunca roda e o rollback nunca acontece.
@@ -556,6 +563,24 @@ void handleMqttMessage(char* topic, uint8_t* payload, unsigned int length) {
         return;
     }
 
+    if (displayCommandTopic == topic) {
+        const DisplayCommandParseResult parsed = parseDisplayCommand(payloadToString(payload, length));
+        if (!parsed.ok) {
+            Serial.print("[DISPLAY] command=rejected reason=");
+            Serial.println(parsed.reason);
+            return;
+        }
+        houseMoodState.apply(parsed.command.mood, parsed.command.label.c_str(), parsed.command.durationMs,
+                             static_cast<uint32_t>(millis()));
+        Serial.print("[DISPLAY] command=applied mood=");
+        Serial.print(houseMoodToString(parsed.command.mood));
+        Serial.print(" label=");
+        Serial.print(parsed.command.label.c_str());
+        Serial.print(" durationMs=");
+        Serial.println(parsed.command.durationMs);
+        return;
+    }
+
     if (audioCommandTopic != topic) {
         return;
     }
@@ -679,6 +704,7 @@ void setup() {
     mqttPublisher.setCredentials(MQTT_USERNAME_VALUE, MQTT_PASSWORD_VALUE);
     mqttPublisher.setAudioCommandTopic(audioCommandTopic.c_str());
     mqttPublisher.setOtaCommandTopic(otaCommandTopic.c_str());
+    mqttPublisher.setDisplayCommandTopic(displayCommandTopic.c_str());
     otaUpdateService.attachUpdater(&esp32OtaUpdater);
     // Deteccao de rollback pendente: se esta imagem ainda nao foi confirmada
     // (ESP_OTA_IMG_PENDING_VERIFY), este boot E o teste do firmware novo — o
@@ -875,6 +901,10 @@ void loop() {
         heartbeatPublisher.loop(now, mqttClient, healthInputs);
         co2HealthReporter.loop(now, mqttClient, co2HealthMonitor, co2Sensor.restartCount());
         presenceReporter.loop(static_cast<uint32_t>(now), mqttClient, presenceTracker, timeProvider.isReady());
+        connectivity::LinkSnapshot linkSnapshot;
+        linkSnapshot.rssiDbm = wifiConnected ? WiFi.RSSI() : 0;
+        linkSnapshot.roamer = &wifiConnection.signal();
+        linkReporter.loop(static_cast<uint32_t>(now), mqttClient, linkSnapshot, timeProvider.isReady());
     }
 
     // ---- Node status snapshot for indicators and display ----
@@ -904,6 +934,8 @@ void loop() {
     updateDerivedFaults(now, wifiConnected, mqttConnected);
 
     statusIndicators.update(inputsFromNodeStatus(nodeStatus), now);
+    nodeStatus.houseMood = houseMoodState.current(static_cast<uint32_t>(now));
+    nodeStatus.houseLabel = houseMoodState.label();
     displayManager.update(nodeStatus, now);
 
     // ---- Notification sounds (transitions only; quiet window in UTC) ----

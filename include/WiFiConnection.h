@@ -14,6 +14,8 @@ public:
     bool isConnected() const;
     String getLocalIpAddress();
     String getSubnetMask();
+    // Media movel do RSSI e contagem de trocas de rede (LinkV1).
+    const connectivity::WeakSignalRoamer& signal() const { return roamer_; }
 
 private:
     void connectInternal();

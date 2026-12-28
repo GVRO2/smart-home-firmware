@@ -1,5 +1,7 @@
 #pragma once
 
+#include "display/HouseMood.h"
+
 // Nelson face animation — pure logic, native-testable.
 //
 // Expressions map only to real, measurable node conditions:
@@ -10,6 +12,9 @@
 //   Disconnected   — wifi or MQTT down (post-boot).
 //   Resting        — reserved for future sleep/privacy states; not selected
 //                    automatically yet because no real source exists.
+//   HouseHappy / HouseConcerned / HouseAlert
+//                  — a real house event sent by Home Assistant
+//                    (DisplayCommandV1); expires on its own.
 //
 // No listening/thinking expressions exist: there is no real integration
 // informing those states (mission constraint).
@@ -20,7 +25,10 @@ enum class FaceExpression {
     Attention,
     Fault,
     Disconnected,
-    Resting
+    Resting,
+    HouseHappy,
+    HouseConcerned,
+    HouseAlert
 };
 
 struct FaceExpressionInputs {
@@ -30,6 +38,7 @@ struct FaceExpressionInputs {
     bool motionRecentlyDetected = false;
     bool extendedInactivity = false;
     bool faultActive = false;
+    HouseMood houseMood = HouseMood::None;
 };
 
 inline FaceExpression resolveFaceExpression(const FaceExpressionInputs& in) {
@@ -39,8 +48,19 @@ inline FaceExpression resolveFaceExpression(const FaceExpressionInputs& in) {
     if (in.faultActive) {
         return FaceExpression::Fault;
     }
+    // A house alert outranks speech: the face keeps the alert while the warning
+    // is spoken. Calmer house moods yield to the speaking mouth.
+    if (in.houseMood == HouseMood::Alert) {
+        return FaceExpression::HouseAlert;
+    }
     if (in.audioPlaying) {
         return FaceExpression::PlayingAudio;
+    }
+    if (in.houseMood == HouseMood::Concerned) {
+        return FaceExpression::HouseConcerned;
+    }
+    if (in.houseMood == HouseMood::Happy) {
+        return FaceExpression::HouseHappy;
     }
     if (in.motionRecentlyDetected) {
         return FaceExpression::Attention;
@@ -127,6 +147,25 @@ inline FaceFrame computeFaceFrame(FaceExpression expression, unsigned long nowMs
             frame.eyeRadius = 3;
             frame.mouthSmile = true;
             frame.sleepyLids = true;
+            break;
+        case FaceExpression::HouseHappy:
+            frame.eyesOpen = faceEyesOpenAt(nowMs);
+            frame.eyeOffsetY = -1;  // looking up, cheerful
+            frame.eyeRadius = 4;
+            frame.mouthSmile = true;
+            frame.mouthOpen = 0;
+            break;
+        case FaceExpression::HouseConcerned:
+            frame.eyesOpen = faceEyesOpenAt(nowMs);
+            frame.eyeOffsetY = 1;   // looking down
+            frame.eyeRadius = 4;
+            frame.mouthSmile = false;
+            break;
+        case FaceExpression::HouseAlert:
+            frame.eyesOpen = true;  // no blinking during an alert
+            frame.eyeOffsetX = triangularWave(nowMs, 1200, 2);  // quick scan left/right
+            frame.eyeRadius = 5;
+            frame.mouthSmile = false;
             break;
     }
 

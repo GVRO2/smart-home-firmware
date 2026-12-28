@@ -1,5 +1,7 @@
 #pragma once
 
+#include "display/HouseMood.h"
+
 // Shared snapshot of the node's real, measured state. The main loop owns the
 // sensors and connectivity; it fills this struct once per cycle and hands it to
 // the indicator LEDs and the display. Neither consumer reads sensors directly,
@@ -40,4 +42,9 @@ struct NodeStatus {
     // True when the radar saw no motion for longer than the configured rest
     // window — real inactivity data driving the resting face.
     bool extendedInactivity = false;
+
+    // House event from Home Assistant (DisplayCommandV1), already expired-checked
+    // by the main loop. Empty label = keep the connectivity label.
+    HouseMood houseMood = HouseMood::None;
+    const char* houseLabel = "";
 };

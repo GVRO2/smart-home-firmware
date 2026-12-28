@@ -24,6 +24,7 @@ public:
     const char* currentHost() const { return host_.c_str(); }
     void setAudioCommandTopic(const char* topic);
     void setOtaCommandTopic(const char* topic);
+    void setDisplayCommandTopic(const char* topic);
     // Both values must be non-empty to be used; otherwise the connection is anonymous.
     void setCredentials(const char* username, const char* password);
     void setLocalIpAddress(const std::string& ipAddress);
@@ -33,6 +34,7 @@ private:
     void connectInternal();
     void subscribeAudioCommands();
     void subscribeOtaCommands();
+    void subscribeDisplayCommands();
 
     IMqttClient& client_;
     const char* roomSlug_;
@@ -41,6 +43,7 @@ private:
     int port_;
     const char* audioCommandTopic_;
     const char* otaCommandTopic_ = nullptr;
+    const char* displayCommandTopic_ = nullptr;
     const char* username_ = nullptr;
     const char* password_ = nullptr;
     std::string localIpAddress_;

@@ -121,6 +121,7 @@ void DisplayManager::update(const NodeStatus& status, unsigned long nowMs) {
     inputs.booting = status.booting;
     inputs.wifiConnected = status.wifiConnected;
     inputs.hasAlert = hasActiveAlert(status, co2AlertPpm_, tempAlertCelsius_);
+    inputs.houseMoodActive = status.houseMood != HouseMood::None;
 
     const DisplayScreen screen = resolveDisplayScreen(inputs, timing_, rotation_, nowMs);
     render(status, screen, nowMs);
@@ -170,6 +171,7 @@ void DisplayManager::renderFace(const NodeStatus& status, unsigned long nowMs) {
     exprInputs.motionRecentlyDetected = status.radarStateKnown && status.radarMotionDetected;
     exprInputs.extendedInactivity = status.extendedInactivity;
     exprInputs.faultActive = status.sensorFault || status.connectivityFaultProlonged;
+    exprInputs.houseMood = status.houseMood;
 
     const FaceExpression expression = resolveFaceExpression(exprInputs);
     const FaceFrame frame = computeFaceFrame(expression, nowMs);
@@ -209,7 +211,10 @@ void DisplayManager::renderFace(const NodeStatus& status, unsigned long nowMs) {
     // Bottom label reports only real, verified connectivity — never "Nelson online".
     u8g2.setFont(u8g2_font_6x10_tr);
     const char* label;
-    if (status.wifiConnected && status.mqttConnected) {
+    const bool houseLabel = status.houseMood != HouseMood::None && status.houseLabel != nullptr && status.houseLabel[0] != '\0';
+    if (status.wifiConnected && status.mqttConnected && houseLabel) {
+        label = status.houseLabel;
+    } else if (status.wifiConnected && status.mqttConnected) {
         label = status.audioPlaying ? "REPRODUZINDO AUDIO" : "OBSERVER ATIVO";
     } else if (status.wifiConnected) {
         label = "MQTT INDISPONIVEL";
