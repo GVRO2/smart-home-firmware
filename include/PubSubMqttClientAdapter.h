@@ -5,12 +5,21 @@
 #include <Arduino.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 
 #include "IMqttClient.h"
 
 class PubSubMqttClientAdapter final : public IMqttClient {
 public:
     PubSubMqttClientAdapter(const char* host, int port);
+
+    // SEC-11: passa a falar TLS. caCertPem e a CA fixada; serverName e o nome
+    // exigido no certificado do broker (o IP vem da descoberta, o nome nao).
+    // Os ponteiros precisam viver enquanto o adaptador existir.
+    void enableTls(const char* caCertPem, const char* serverName, unsigned long handshakeTimeoutSeconds);
+    bool tlsEnabled() const { return tlsEnabled_; }
+    // Ultimo erro do handshake (codigo mbedTLS, 0 = nenhum). Nunca contem segredo.
+    int lastTlsError() const { return lastTlsError_; }
 
     bool connected() override;
     void setServerEndpoint(const char* host, int port) override;
@@ -33,6 +42,13 @@ private:
     std::string willPayload_;
     bool willRetain_ = false;
     bool willSet_ = false;
+    bool openTlsSession();
+
     WiFiClient wifiClient_;
+    WiFiClientSecure secureClient_;
+    const char* caCertPem_ = nullptr;
+    const char* serverName_ = nullptr;
+    bool tlsEnabled_ = false;
+    int lastTlsError_ = 0;
     PubSubClient client_;
 };

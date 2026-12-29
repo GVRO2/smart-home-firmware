@@ -4,7 +4,10 @@
 
 class LwipMqttBrokerProber final : public IMqttBrokerProber {
 public:
-    LwipMqttBrokerProber(unsigned int tcpTimeoutMs, unsigned int handshakeTimeoutMs);
+    // verifyMqttHandshake=false (listener TLS): porta TCP aberta basta para ser
+    // candidato; a identidade e provada depois pelo handshake TLS.
+    LwipMqttBrokerProber(unsigned int tcpTimeoutMs, unsigned int handshakeTimeoutMs,
+                         bool verifyMqttHandshake = true);
 
     void probeBatch(
         uint8_t a,
@@ -21,4 +24,5 @@ private:
 
     unsigned int tcpTimeoutMs_;
     unsigned int handshakeTimeoutMs_;
+    bool verifyMqttHandshake_;
 };

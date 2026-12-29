@@ -51,6 +51,7 @@
 #include "display/HouseMood.h"
 #include "sensors/PresenceTracker.h"
 #include "Secrets.h"
+#include "MqttTransportConfig.h"
 // Optional MQTT credentials (ADR-0006). A Secrets.h without them keeps the
 // anonymous connection, so older local files still build.
 #ifndef MQTT_USERNAME_VALUE
@@ -88,8 +89,8 @@ HeapUsageMonitor heapUsageMonitor;
 DeviceIdentity deviceIdentity(DEVICE_EXTERNAL_ID, ROOM_SLUG);
 FirmwareIdentity firmwareIdentity;
 BootIdentity bootIdentity(esp_random(), esp_random());
-PubSubMqttClientAdapter mqttClient(MQTT_HOST_VALUE, MQTT_PORT_VALUE);
-MqttPublisher mqttPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL_ID, MQTT_HOST_VALUE, MQTT_PORT_VALUE);
+PubSubMqttClientAdapter mqttClient(MQTT_HOST_VALUE, MQTT_BROKER_PORT);
+MqttPublisher mqttPublisher(mqttClient, ROOM_SLUG, DEVICE_EXTERNAL_ID, MQTT_HOST_VALUE, MQTT_BROKER_PORT);
 
 class MqttPublisherEndpointConnector final : public IMqttEndpointConnector {
 public:
@@ -109,7 +110,8 @@ private:
     MqttPublisher& publisher_;
 };
 
-LwipMqttBrokerProber mqttBrokerProber(MQTT_DISCOVERY_TCP_TIMEOUT_MS, MQTT_DISCOVERY_HANDSHAKE_TIMEOUT_MS);
+LwipMqttBrokerProber mqttBrokerProber(MQTT_DISCOVERY_TCP_TIMEOUT_MS, MQTT_DISCOVERY_HANDSHAKE_TIMEOUT_MS,
+                                      mqtt_transport::probeWithMqttHandshake(MQTT_TLS_ENABLED));
 NvsMqttBrokerHostStore mqttBrokerHostStore;
 MqttPublisherEndpointConnector mqttEndpointConnector(mqttClient, mqttPublisher);
 
@@ -139,7 +141,7 @@ SerialLogSink serialLogSink;
 MqttLogSink mqttLogSink(mqttClient, &diagnosticRing);
 MqttDiscoveryCoordinator mqttDiscoveryCoordinator(
     MQTT_HOST_VALUE,
-    MQTT_PORT_VALUE,
+    MQTT_BROKER_PORT,
     MQTT_BROKER_AUTO_DISCOVERY_ENABLED,
     MQTT_DISCOVERY_BATCH_SIZE,
     MQTT_DISCOVERY_RETRY_COOLDOWN_MS
@@ -228,7 +230,9 @@ void logBootConfig() {
     Serial.print("[CONFIG] mqttHost=");
     Serial.println(MQTT_HOST_VALUE);
     Serial.print("[CONFIG] mqttPort=");
-    Serial.println(MQTT_PORT_VALUE);
+    Serial.println(MQTT_BROKER_PORT);
+    Serial.print("[CONFIG] mqttTls=");
+    Serial.println(MQTT_TLS_ENABLED ? "on" : "off");
     Serial.print("[CONFIG] mqttAutoDiscovery=");
     Serial.println(MQTT_BROKER_AUTO_DISCOVERY_ENABLED ? "enabled" : "disabled");
     Serial.print("[CONFIG] mqttAuth=");
@@ -695,6 +699,9 @@ void setup() {
     Serial.print("[AUDIO] service_init=");
     Serial.print(audioReady ? "ready" : "disabled");
     Serial.println(" i2s_init=lazy");
+#if MQTT_TLS_ENABLED_VALUE
+    mqttClient.enableTls(MQTT_TLS_CA_CERT_VALUE, MQTT_TLS_SERVER_NAME_VALUE, MQTT_TLS_HANDSHAKE_TIMEOUT_S);
+#endif
     mqttClient.setCallback(handleMqttMessage);
     {
         std::string lwtTopic = "home/" + std::string(ROOM_SLUG) + "/" + DEVICE_EXTERNAL_ID + "/status/availability";
@@ -818,7 +825,7 @@ void loop() {
                 Serial.print(" mask=");
                 Serial.print(subnetMask);
                 Serial.print(" port=");
-                Serial.println(MQTT_PORT_VALUE);
+                Serial.println(MQTT_BROKER_PORT);
                 break;
             case MqttCoordinatorEvent::ConnectedDiscovered:
                 Serial.print("[MQTT_SCAN] status=connected_discovered host=");

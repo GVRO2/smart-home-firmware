@@ -1,0 +1,12 @@
+#pragma once
+
+// Exemplo do arquivo gerado. O real (include/MqttTlsCa.h, fora do Git) sai de:
+//   py -3 <smart-home>/scripts/dev/mqtt_broker_tls.py firmware-header include/MqttTlsCa.h
+// Ele contem so a CA publica do broker local e o nome do servico fixado.
+
+#define MQTT_TLS_SERVER_NAME_VALUE "mqtt-broker.home-ai.internal"
+
+static const char MQTT_TLS_CA_CERT_VALUE[] =
+    "-----BEGIN CERTIFICATE-----\n"
+    "...\n"
+    "-----END CERTIFICATE-----\n";

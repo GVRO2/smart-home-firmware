@@ -214,6 +214,10 @@ void shouldShowUnavailableMarkerWhenReadingsMissing();
 void shouldShowRadarIdleWhenNoMotion();
 // wifi signal policy
 void shouldPreferUsableSignalOverHigherPriority();
+void shouldUseTheTlsPortWhenTlsIsEnabled();
+void shouldKeepThePlaintextPortOnlyWhenTlsIsDisabled();
+void shouldNotSendAPlaintextMqttProbeToTheTlsListener();
+void shouldDefaultToTheStandardMqttTlsPort();
 void shouldKeepOwnerPriorityAmongUsableNetworks();
 void shouldKeepPriorityAmongWeakNetworks();
 void shouldBreakPriorityTieByRssi();
@@ -1664,6 +1668,10 @@ int main(int argc, char** argv) {
     RUN_TEST(shouldNotRepublishUnchangedPresenceBeforeSummary);
     RUN_TEST(shouldRetryTransitionAfterReconnect);
     RUN_TEST(shouldPreferUsableSignalOverHigherPriority);
+    RUN_TEST(shouldUseTheTlsPortWhenTlsIsEnabled);
+    RUN_TEST(shouldKeepThePlaintextPortOnlyWhenTlsIsDisabled);
+    RUN_TEST(shouldNotSendAPlaintextMqttProbeToTheTlsListener);
+    RUN_TEST(shouldDefaultToTheStandardMqttTlsPort);
     RUN_TEST(shouldKeepOwnerPriorityAmongUsableNetworks);
     RUN_TEST(shouldKeepPriorityAmongWeakNetworks);
     RUN_TEST(shouldBreakPriorityTieByRssi);

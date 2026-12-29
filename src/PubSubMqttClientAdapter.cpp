@@ -6,9 +6,49 @@ PubSubMqttClientAdapter::PubSubMqttClientAdapter(const char* host, int port)
     : host_(host != nullptr ? host : ""),
       port_(port),
       wifiClient_(),
+      secureClient_(),
       client_(wifiClient_) {
     client_.setBufferSize(MQTT_PACKET_BUFFER_SIZE);
     client_.setServer(host_.c_str(), static_cast<uint16_t>(port_));
+}
+
+void PubSubMqttClientAdapter::enableTls(const char* caCertPem, const char* serverName,
+                                        unsigned long handshakeTimeoutSeconds) {
+    caCertPem_ = caCertPem;
+    serverName_ = serverName;
+    tlsEnabled_ = caCertPem_ != nullptr && serverName_ != nullptr;
+    if (!tlsEnabled_) {
+        return;
+    }
+    secureClient_.setHandshakeTimeout(handshakeTimeoutSeconds);
+    client_.setClient(secureClient_);
+}
+
+// Abre a sessao TLS antes do CONNECT do PubSubClient. O PubSubClient 2.8 reusa
+// um socket ja conectado, entao usuario e senha so saem depois que o broker
+// provou ter um certificado da CA fixada com o nome do servico.
+bool PubSubMqttClientAdapter::openTlsSession() {
+    if (secureClient_.connected()) {
+        return true;
+    }
+    secureClient_.stop();
+    IPAddress address;
+    int ok = 0;
+    if (address.fromString(host_.c_str())) {
+        ok = secureClient_.connect(address, static_cast<uint16_t>(port_), serverName_, caCertPem_, nullptr, nullptr);
+    } else {
+        // Host por nome: o certificado precisa ter esse nome (verificacao estrita).
+        secureClient_.setCACert(caCertPem_);
+        ok = secureClient_.connect(host_.c_str(), static_cast<uint16_t>(port_));
+    }
+    if (ok) {
+        lastTlsError_ = 0;
+        return true;
+    }
+    char ignored[2];
+    lastTlsError_ = secureClient_.lastError(ignored, sizeof(ignored));
+    secureClient_.stop();
+    return false;
 }
 
 bool PubSubMqttClientAdapter::connected() {
@@ -29,6 +69,9 @@ void PubSubMqttClientAdapter::setWill(const char* topic, const char* payload, bo
 }
 
 bool PubSubMqttClientAdapter::connect(const char* clientId, const char* username, const char* password) {
+    if (tlsEnabled_ && !openTlsSession()) {
+        return false;
+    }
     bool authenticated = username != nullptr && password != nullptr;
     if (willSet_) {
         const char* user = authenticated ? username : nullptr;

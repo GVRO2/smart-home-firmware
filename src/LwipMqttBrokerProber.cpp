@@ -5,9 +5,11 @@
 #include <fcntl.h>
 #include <lwip/sockets.h>
 
-LwipMqttBrokerProber::LwipMqttBrokerProber(unsigned int tcpTimeoutMs, unsigned int handshakeTimeoutMs)
+LwipMqttBrokerProber::LwipMqttBrokerProber(unsigned int tcpTimeoutMs, unsigned int handshakeTimeoutMs,
+                                           bool verifyMqttHandshake)
     : tcpTimeoutMs_(tcpTimeoutMs == 0 ? 50 : tcpTimeoutMs),
-      handshakeTimeoutMs_(handshakeTimeoutMs == 0 ? 150 : handshakeTimeoutMs) {
+      handshakeTimeoutMs_(handshakeTimeoutMs == 0 ? 150 : handshakeTimeoutMs),
+      verifyMqttHandshake_(verifyMqttHandshake) {
 }
 
 void LwipMqttBrokerProber::probeBatch(
@@ -129,7 +131,7 @@ void LwipMqttBrokerProber::probeBatch(
         if (fds[i] < 0) {
             continue;
         }
-        if (tcpConnected[i] && verifyMqttConnackOnConnectedSocket(fds[i])) {
+        if (tcpConnected[i] && (!verifyMqttHandshake_ || verifyMqttConnackOnConnectedSocket(fds[i]))) {
             matchedBrokers.push_back(formatIpv4Address(a, b, c, hostOctets[i]));
         }
         lwip_close(fds[i]);
