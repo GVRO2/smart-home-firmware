@@ -3,22 +3,35 @@
 #include <Arduino.h>
 #include <Update.h>
 
+void Esp32OtaUpdater::configureTls(const char* caCertPem, const char* serverName,
+                                   unsigned long handshakeTimeoutSeconds) {
+    secureClient_.configure(caCertPem, serverName, handshakeTimeoutSeconds);
+}
+
 bool Esp32OtaUpdater::begin(const OtaManifest& manifest) {
     teardown();  // limpa qualquer tentativa anterior
     manifest_ = manifest;
     written_ = 0;
 
-    if (!http_.begin(manifest.url.c_str())) {
+    // SEC-23: fail-closed — somente HTTPS com CA fixada e nome validado.
+    if (manifest.url.rfind("https://", 0) != 0 || !secureClient_.isConfigured()) {
+        return false;
+    }
+
+    http_.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);  // bloqueia downgrade HTTPS -> HTTP
+    if (!http_.begin(secureClient_, manifest.url.c_str())) {
         return false;
     }
     http_.setTimeout(kHttpTimeoutMs);
     int code = http_.GET();
     if (code != HTTP_CODE_OK) {
         http_.end();
+        secureClient_.stop();
         return false;
     }
     if (!Update.begin(manifest.sizeBytes, U_FLASH)) {
         http_.end();
+        secureClient_.stop();
         return false;
     }
     stream_ = http_.getStreamPtr();
@@ -35,23 +48,19 @@ IOtaUpdater::StepResult Esp32OtaUpdater::step() {
         return StepResult::FAILED_PERMANENT;
     }
 
-    // Deadline de stall: sem bytes novos por kStallTimeoutMs, a rede está morta
-    // ou o servidor travou — falha transiente, nunca busy-loop. Esta é a
-    // correção central do review: disponibilidade zero não pode travar o device.
     uint32_t now = millis();
     if (now - lastProgressAtMs_ > kStallTimeoutMs) {
         return StepResult::FAILED_TRANSIENT;
     }
 
     if (!stream_ || !stream_->connected()) {
-        // Conexão fechou antes da imagem completa.
         return written_ >= manifest_.sizeBytes ? finalizeHashAndUpdate()
                                                : StepResult::FAILED_TRANSIENT;
     }
 
     size_t available = stream_->available();
     if (available == 0) {
-        return StepResult::IN_PROGRESS;  // sem dados agora — loop segue a vida
+        return StepResult::IN_PROGRESS;
     }
 
     uint8_t buffer[kChunkBytes];
@@ -70,7 +79,7 @@ IOtaUpdater::StepResult Esp32OtaUpdater::step() {
     }
     mbedtls_sha256_update_ret(&sha_, buffer, static_cast<size_t>(read));
     if (Update.write(buffer, static_cast<size_t>(read)) != static_cast<size_t>(read)) {
-        return StepResult::FAILED_PERMANENT;  // flash com defeito não se cura com retry
+        return StepResult::FAILED_PERMANENT;
     }
     written_ += static_cast<uint32_t>(read);
     lastProgressAtMs_ = now;
@@ -82,8 +91,6 @@ IOtaUpdater::StepResult Esp32OtaUpdater::step() {
 }
 
 IOtaUpdater::StepResult Esp32OtaUpdater::finalizeHashAndUpdate() {
-    // SHA-256 do que foi gravado vs. manifesto — imagem corrompida ou
-    // adulterada jamais é ativada (NDC-13).
     uint8_t hash[32];
     mbedtls_sha256_finish_ret(&sha_, hash);
     char hex[65];
@@ -121,6 +128,7 @@ void Esp32OtaUpdater::teardown() {
         shaInitialized_ = false;
     }
     http_.end();
+    secureClient_.stop();
     stream_ = nullptr;
     phase_ = Phase::IDLE;
     written_ = 0;

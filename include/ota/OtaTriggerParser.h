@@ -6,9 +6,9 @@
 
 #include "OtaManifest.h"
 
-// Parser do payload MQTT de trigger OTA (NDC-12). Mesma convenção do
-// AudioCommandParser: payload inválido vira rejeição com reason estável para
-// diagnóstico — nunca exceção, nunca crash por input remoto.
+// Parser do payload MQTT de trigger OTA (NDC-12 / SEC-12). Mesma convencao do
+// AudioCommandParser: payload invalido vira rejeicao com reason estavel para
+// diagnostico — nunca excecao, nunca crash por input remoto.
 struct OtaTriggerParseResult {
     bool accepted = false;
     const char* reason = "unknown";
@@ -23,9 +23,9 @@ public:
             result.reason = "empty_payload";
             return result;
         }
-        if (payload.size() > 1024) {
-            // O manifesto legítimo tem algumas centenas de bytes; um payload
-            // grande demais é lixo ou ataque de memória — cortar cedo.
+        if (payload.size() > 1536) {
+            // O manifesto assinado legitimo tem ~460-550 bytes; 1536 ainda
+            // corta lixo ou ataque de memoria cedo.
             result.reason = "payload_too_large";
             return result;
         }
@@ -40,6 +40,8 @@ public:
         result.manifest.sha256 = document["sha256"] | "";
         result.manifest.target = document["target"] | "";
         result.manifest.sizeBytes = document["sizeBytes"] | 0U;
+        result.manifest.keyId = document["keyId"] | "";
+        result.manifest.signature = document["signature"] | "";
         result.accepted = true;
         result.reason = "parsed";
         return result;

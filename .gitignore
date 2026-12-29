@@ -5,3 +5,4 @@
 .vscode/ipch
 include/Secrets.h
 include/MqttTlsCa.h
+include/OtaSigningKey.h

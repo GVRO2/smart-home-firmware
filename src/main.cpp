@@ -10,8 +10,10 @@
 #include "AudioStatusPublisher.h"
 #include "ota/OtaUpdateService.h"
 #include "ota/Esp32OtaUpdater.h"
+#include "ota/MbedTlsOtaSignatureVerifier.h"
 #include "ota/OtaTriggerParser.h"
 #include "ota/IOtaUpdater.h"
+#include "OtaSecurityConfig.h"
 #include "Bh1750LightSensor.h"
 #include "DhtEnvironmentSensor.h"
 #include "GpioPresenceSensor.h"
@@ -157,6 +159,9 @@ std::string audioCommandTopic = buildAudioCommandTopic(ROOM_SLUG, DEVICE_EXTERNA
 // DEVICE_EXTERNAL_ID como identidade do artefato — uma imagem so e aceita se
 // foi publicada para ESTE device, nao para outro com hardware igual.
 Esp32OtaUpdater esp32OtaUpdater;
+#if OTA_SIGNING_ENABLED_VALUE
+MbedTlsOtaSignatureVerifier otaSignatureVerifier(OTA_SIGNING_PUBLIC_KEY_PEM);
+#endif
 OtaUpdateService otaUpdateService([] {
     OtaUpdateService::Config config;
     config.deviceTarget = DEVICE_EXTERNAL_ID;
@@ -164,6 +169,11 @@ OtaUpdateService otaUpdateService([] {
     config.maxImageBytes = 0x1F0000;  // slot OTA de partitions_ota.csv
     config.cooldownMs = 60000;
     config.confirmTimeoutMs = 120000;
+    config.requireHttps = true;
+    config.requireSignature = true;
+#if OTA_SIGNING_ENABLED_VALUE
+    config.expectedKeyId = OTA_SIGNING_KEY_ID;
+#endif
     return config;
 }());
 std::string otaCommandTopic = "home/" + std::string(ROOM_SLUG) + "/" + DEVICE_EXTERNAL_ID + "/ota/command";
@@ -233,6 +243,12 @@ void logBootConfig() {
     Serial.println(MQTT_BROKER_PORT);
     Serial.print("[CONFIG] mqttTls=");
     Serial.println(MQTT_TLS_ENABLED ? "on" : "off");
+#if OTA_SIGNING_ENABLED_VALUE
+    Serial.print("[CONFIG] otaSignedHttps=on keyId=");
+    Serial.println(OTA_SIGNING_KEY_ID);
+#else
+    Serial.println("[CONFIG] otaSignedHttps=off");
+#endif
     Serial.print("[CONFIG] mqttAutoDiscovery=");
     Serial.println(MQTT_BROKER_AUTO_DISCOVERY_ENABLED ? "enabled" : "disabled");
     Serial.print("[CONFIG] mqttAuth=");
@@ -713,6 +729,12 @@ void setup() {
     mqttPublisher.setOtaCommandTopic(otaCommandTopic.c_str());
     mqttPublisher.setDisplayCommandTopic(displayCommandTopic.c_str());
     otaUpdateService.attachUpdater(&esp32OtaUpdater);
+#if MQTT_TLS_ENABLED_VALUE
+    esp32OtaUpdater.configureTls(MQTT_TLS_CA_CERT_VALUE, MQTT_TLS_SERVER_NAME_VALUE, MQTT_TLS_HANDSHAKE_TIMEOUT_S);
+#endif
+#if OTA_SIGNING_ENABLED_VALUE
+    otaUpdateService.attachSignatureVerifier(&otaSignatureVerifier);
+#endif
     // Deteccao de rollback pendente: se esta imagem ainda nao foi confirmada
     // (ESP_OTA_IMG_PENDING_VERIFY), este boot E o teste do firmware novo — o
     // bootloader reverte para a imagem anterior se nao confirmarmos a tempo.
